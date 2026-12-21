@@ -374,6 +374,80 @@
         </div>
     </div>
 
+    <!-- Modal for Individual Teacher Interactive Report -->
+    <div id="teacherReportModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]">
+            <div class="bg-gradient-to-l from-teal-700 to-emerald-800 text-white px-6 py-4 flex justify-between items-center shrink-0">
+                <div class="flex items-center gap-3">
+                    <div class="w-11 h-11 rounded-2xl bg-white/15 flex items-center justify-center text-xl">
+                        <i class="fa-solid fa-id-card-clip"></i>
+                    </div>
+                    <div>
+                        <h3 id="trModalName" class="font-bold text-lg leading-tight">اسم المعلم</h3>
+                        <p id="trModalId" class="text-xs text-emerald-100 font-mono mt-0.5">رقم الهوية</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button id="trShareBtn" onclick="shareCurrentTeacherReport()" class="bg-sky-500 hover:bg-sky-400 text-white px-3.5 py-2 rounded-xl text-xs font-bold shadow transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-share-nodes"></i> مشاركة للمعلم
+                    </button>
+                    <button onclick="closeTeacherReportModal()" class="text-white/80 hover:text-white transition p-1">
+                        <i class="fa-solid fa-xmark text-xl"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="p-6 overflow-y-auto space-y-5 flex-grow">
+                <p class="text-xs text-slate-500 font-medium text-center">اضغط على أي بطاقة أدناه لعرض تفاصيل الأيام والتواريخ الخاصة بها</p>
+
+                <!-- Interactive Summary Cards -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <button onclick="renderTeacherReportTab('late')" id="tr-card-late" class="p-3.5 rounded-2xl border-2 border-amber-200 bg-amber-50 hover:bg-amber-100 transition text-center space-y-1">
+                        <i class="fa-solid fa-hourglass-half text-2xl text-amber-600"></i>
+                        <div class="text-[11px] font-bold text-amber-800">التأخر</div>
+                        <div id="tr-stat-late" class="text-lg font-extrabold text-amber-700 font-mono">00:00</div>
+                        <div id="tr-count-late" class="text-[10px] text-amber-600">0 أيام</div>
+                    </button>
+
+                    <button onclick="renderTeacherReportTab('early')" id="tr-card-early" class="p-3.5 rounded-2xl border-2 border-rose-200 bg-rose-50 hover:bg-rose-100 transition text-center space-y-1">
+                        <i class="fa-solid fa-person-walking-arrow-right text-2xl text-rose-600"></i>
+                        <div class="text-[11px] font-bold text-rose-800">انصراف مبكر</div>
+                        <div id="tr-stat-early" class="text-lg font-extrabold text-rose-700 font-mono">00:00</div>
+                        <div id="tr-count-early" class="text-[10px] text-rose-600">0 أيام</div>
+                    </button>
+
+                    <button onclick="renderTeacherReportTab('absent')" id="tr-card-absent" class="p-3.5 rounded-2xl border-2 border-slate-200 bg-slate-50 hover:bg-slate-100 transition text-center space-y-1">
+                        <i class="fa-solid fa-user-xmark text-2xl text-slate-600"></i>
+                        <div class="text-[11px] font-bold text-slate-800">الغياب</div>
+                        <div id="tr-stat-absent" class="text-lg font-extrabold text-slate-700">0</div>
+                        <div class="text-[10px] text-slate-500">أيام غياب</div>
+                    </button>
+
+                    <button onclick="renderTeacherReportTab('all')" id="tr-card-all" class="p-3.5 rounded-2xl border-2 border-teal-200 bg-teal-50 hover:bg-teal-100 transition text-center space-y-1">
+                        <i class="fa-solid fa-calendar-check text-2xl text-teal-600"></i>
+                        <div class="text-[11px] font-bold text-teal-800">كل الأيام</div>
+                        <div id="tr-stat-total" class="text-lg font-extrabold text-teal-700 font-mono">00:00</div>
+                        <div id="tr-count-all" class="text-[10px] text-teal-600">0 أيام</div>
+                    </button>
+                </div>
+
+                <!-- Dynamic Details Area -->
+                <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4">
+                    <h4 id="trDetailTitle" class="text-sm font-bold text-slate-800 mb-3 flex items-center gap-2">
+                        <i class="fa-solid fa-list-ul text-teal-600"></i> التفاصيل
+                    </h4>
+                    <div id="trDetailList" class="space-y-2 text-sm max-h-60 overflow-y-auto">
+                        <!-- Rendered by JavaScript -->
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-slate-50 px-6 py-3 flex justify-end border-t border-slate-100 shrink-0">
+                <button onclick="closeTeacherReportModal()" class="px-5 py-2 bg-slate-800 text-white rounded-xl text-sm font-bold hover:bg-slate-700 transition">إغلاق</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Custom Toast Notification -->
     <div id="toast" class="fixed bottom-5 left-5 bg-slate-800 text-white px-5 py-3 rounded-xl shadow-xl flex items-center gap-3 transform translate-y-20 opacity-0 transition-all duration-300 z-50 no-print">
         <i class="fa-solid fa-circle-check text-emerald-400"></i>
@@ -729,10 +803,20 @@
         function checkUrlRole() {
             const params = new URLSearchParams(window.location.search);
             const view = params.get('view');
+            const idParam = params.get('id');
             if (view === 'teacher') {
-                const overlay = document.getElementById('teacherPortalOverlay');
-                overlay.classList.remove('hidden');
-                overlay.classList.add('flex');
+                if (idParam && teachers.some(t => t.id === idParam)) {
+                    loggedInTeacherId = idParam;
+                    document.getElementById('searchInput').value = idParam;
+                    document.getElementById('searchInput').disabled = true;
+                    document.querySelectorAll('header button, #btn-delete-day').forEach(btn => btn.classList.add('hidden'));
+                    renderTable();
+                    openTeacherReportModal(idParam);
+                } else {
+                    const overlay = document.getElementById('teacherPortalOverlay');
+                    overlay.classList.remove('hidden');
+                    overlay.classList.add('flex');
+                }
             }
         }
 
@@ -821,19 +905,136 @@
             modal.classList.remove('flex');
         }
 
-        // Render Table and Calculate Totals
+        // Individual Teacher Interactive Report Modal Logic
+        let activeReportTeacherId = null;
+
+        function getTeacherDetailedHistory(teacherId) {
+            const history = [];
+            let totalLateMins = 0;
+            let totalEarlyMins = 0;
+            let lateDays = 0;
+            let earlyDays = 0;
+            let absentDays = 0;
+
+            Object.keys(archive).forEach(dayKey => {
+                const dayList = archive[dayKey] || [];
+                const t = dayList.find(item => item.id === teacherId);
+                if (t) {
+                    const lMins = timeToMinutes(t.late);
+                    const eMins = timeToMinutes(t.early);
+                    const isAbsent = t.status && t.status.includes('غياب');
+                    if (lMins > 0) { totalLateMins += lMins; lateDays++; }
+                    if (eMins > 0) { totalEarlyMins += eMins; earlyDays++; }
+                    if (isAbsent) { absentDays++; }
+                    history.push({ dayKey, late: t.late, early: t.early, lMins, eMins, status: t.status || 'حاضر', isAbsent });
+                }
+            });
+
+            return { history, totalLateMins, totalEarlyMins, lateDays, earlyDays, absentDays };
+        }
+
+        function openTeacherReportModal(teacherId) {
+            activeReportTeacherId = teacherId;
+            const teacher = teachers.find(t => t.id === teacherId);
+            if (!teacher) return;
+
+            const data = getTeacherDetailedHistory(teacherId);
+            document.getElementById('trModalName').textContent = teacher.name;
+            document.getElementById('trModalId').textContent = `رقم الهوية: ${teacher.id}`;
+            document.getElementById('tr-stat-late').textContent = minutesToTime(data.totalLateMins);
+            document.getElementById('tr-count-late').textContent = `${data.lateDays} أيام`;
+            document.getElementById('tr-stat-early').textContent = minutesToTime(data.totalEarlyMins);
+            document.getElementById('tr-count-early').textContent = `${data.earlyDays} أيام`;
+            document.getElementById('tr-stat-absent').textContent = data.absentDays;
+            document.getElementById('tr-stat-total').textContent = minutesToTime(data.totalLateMins + data.totalEarlyMins);
+            document.getElementById('tr-count-all').textContent = `${data.history.length} أيام`;
+
+            renderTeacherReportTab('all');
+
+            const modal = document.getElementById('teacherReportModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeTeacherReportModal() {
+            const modal = document.getElementById('teacherReportModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function renderTeacherReportTab(tab) {
+            if (!activeReportTeacherId) return;
+            const data = getTeacherDetailedHistory(activeReportTeacherId);
+            const titleEl = document.getElementById('trDetailTitle');
+            const listEl = document.getElementById('trDetailList');
+            listEl.innerHTML = '';
+
+            ['late', 'early', 'absent', 'all'].forEach(k => {
+                const card = document.getElementById(`tr-card-${k}`);
+                if (card) card.classList.remove('ring-2', 'ring-offset-2', 'ring-teal-500');
+            });
+            const activeCard = document.getElementById(`tr-card-${tab}`);
+            if (activeCard) activeCard.classList.add('ring-2', 'ring-offset-2', 'ring-teal-500');
+
+            let items = data.history;
+            if (tab === 'late') {
+                titleEl.innerHTML = `<i class="fa-solid fa-hourglass-half text-amber-600"></i> الأيام التي تأخر فيها المعلم وزمن التأخر`;
+                items = items.filter(i => i.lMins > 0);
+            } else if (tab === 'early') {
+                titleEl.innerHTML = `<i class="fa-solid fa-person-walking-arrow-right text-rose-600"></i> أيام الانصراف المبكر`;
+                items = items.filter(i => i.eMins > 0);
+            } else if (tab === 'absent') {
+                titleEl.innerHTML = `<i class="fa-solid fa-user-xmark text-slate-600"></i> أيام الغياب باليوم والتاريخ`;
+                items = items.filter(i => i.isAbsent);
+            } else {
+                titleEl.innerHTML = `<i class="fa-solid fa-calendar-check text-teal-600"></i> سجل الحضور الكامل لجميع الأيام`;
+            }
+
+            if (items.length === 0) {
+                listEl.innerHTML = `<div class="text-center py-6 text-slate-400"><i class="fa-solid fa-circle-check text-2xl text-emerald-500 mb-1"></i><p>لا توجد سجلات في هذا القسم.</p></div>`;
+                return;
+            }
+
+            items.forEach(item => {
+                let badges = '';
+                if (item.isAbsent) {
+                    badges += `<span class="px-2 py-0.5 rounded-lg bg-rose-100 text-rose-700 text-xs font-bold"><i class="fa-solid fa-user-xmark ml-1"></i>غياب</span>`;
+                } else {
+                    if (item.lMins > 0) badges += `<span class="px-2 py-0.5 rounded-lg bg-amber-100 text-amber-800 text-xs font-bold font-mono"><i class="fa-solid fa-clock ml-1"></i>تأخر: ${item.late}</span>`;
+                    if (item.eMins > 0) badges += `<span class="px-2 py-0.5 rounded-lg bg-rose-100 text-rose-800 text-xs font-bold font-mono"><i class="fa-solid fa-door-open ml-1"></i>انصراف: ${item.early}</span>`;
+                    if (item.lMins === 0 && item.eMins === 0) badges += `<span class="px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-700 text-xs font-bold"><i class="fa-solid fa-check ml-1"></i>حاضر منضبط</span>`;
+                }
+                listEl.innerHTML += `
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 bg-white border border-slate-200 rounded-xl">
+                        <div class="font-bold text-slate-700 flex items-center gap-2">
+                            <i class="fa-regular fa-calendar text-teal-600"></i>
+                            <span>${item.dayKey}</span>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-1.5">${badges}</div>
+                    </div>
+                `;
+            });
+        }
+
+        function shareCurrentTeacherReport() {
+            if (!activeReportTeacherId) return;
+            const url = `https://school1school2-stack.github.io/Aomar1/?view=teacher&id=${activeReportTeacherId}`;
+            copyText(url);
+            showToast('تم نسخ رابط التقرير الفردي للمعلم!');
+        }
+
+        // Render Teachers Table & Update KPI Summary Cards
         function renderTable() {
             const tbody = document.getElementById('teachersTableBody');
             const emptyState = document.getElementById('emptyState');
-            const searchQuery = document.getElementById('searchInput').value.trim().toLowerCase();
+            const searchQuery = (document.getElementById('searchInput').value || '').trim().toLowerCase();
 
             let totalLateMins = 0;
-            let lateCount = 0;
             let totalEarlyMins = 0;
+            let lateCount = 0;
             let earlyCount = 0;
             let absentCount = 0;
 
-            // First pass: calculate overall stats from ALL teachers
             teachers.forEach(t => {
                 const l = timeToMinutes(t.late);
                 const e = timeToMinutes(t.early);
@@ -941,6 +1142,9 @@
                     </td>
                     <td class="p-3.5 text-center">${statusBadge}</td>
                     <td class="p-3.5 text-center no-print">
+                        <button onclick="openTeacherReportModal('${t.id}')" class="text-indigo-600 hover:bg-indigo-50 p-2 rounded-lg transition" title="التقرير الفردي التفاعلي والمشاركة">
+                            <i class="fa-solid fa-id-card-clip"></i>
+                        </button>
                         ${loggedInTeacherId ? `<span class="text-[11px] font-bold text-slate-400">قراءة فقط</span>` : `
                         <button onclick="openEditModal(${t._originalIndex})" class="text-teal-600 hover:bg-teal-50 p-2 rounded-lg transition" title="تعديل">
                             <i class="fa-solid fa-pen-to-square"></i>
