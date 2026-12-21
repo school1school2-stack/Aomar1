@@ -1527,7 +1527,6 @@
       let sourcePageImages = [];
       let allRecords = [];
       let detectedSchoolCounts = {};
-      let sharedColumnAnchors = {};
 
       for (let p = 1; p <= numPages; p++) {
         if (onProgress) onProgress(p, numPages, `جارٍ قراءة الصفحة ${p} من ${numPages}...`);
@@ -1585,7 +1584,7 @@
         }
 
         // استخراج صفوف الجدول لهذه الصفحة باستخدام الإحداثيات الحقيقية
-        const pageRows = extractTableRowsFromPageItems(items, p, sharedColumnAnchors);
+        const pageRows = extractTableRowsFromPageItems(items, p);
         for (const row of pageRows) {
           allRecords.push(row);
           if (row.schoolIn) detectedSchoolCounts[row.schoolIn] = (detectedSchoolCounts[row.schoolIn] || 0) + 1;
@@ -1678,7 +1677,7 @@
     }
 
     // استخراج الصفوف من صفحة واحدة باستخدام مرساة رقم الهوية (10 أرقام) ونطاقات X الهندسية
-    function extractTableRowsFromPageItems(items, pageNum, sharedColumnAnchors = {}) {
+    function extractTableRowsFromPageItems(items, pageNum) {
       const lines = groupItemsIntoLines(items);
 
       // 1) إيجاد سطر ترويسة الجدول (يحتوي الاسم / الهوية / حضور)
@@ -1700,9 +1699,7 @@
       });
 
       // 2) تحديد الإحداثيات الأفقية (X) لمحاور الأعمدة الرئيسية انطلاقاً من الترويسة إن وجدت
-      const detectedAnchors = detectColumnCentersFromHeader(headerLine);
-      if (Object.keys(detectedAnchors).length) Object.assign(sharedColumnAnchors, detectedAnchors);
-      const colAnchors = { ...sharedColumnAnchors };
+      const colAnchors = detectColumnCentersFromHeader(headerLine);
 
       // 3) العثور على جميع مراسي أرقام الهوية السعودية (10 أرقام تبدأ بـ 1 أو 2)
       let idAnchors = [];
@@ -1773,91 +1770,124 @@
 
     // اكتشاف مواقع رؤوس الأعمدة في الترويسة (إن وجدت واضحة)
     function detectColumnCentersFromHeader(headerLine) {
-      if (!headerLine || !Array.isArray(headerLine.items)) return {};
+      if (!headerLine) return {};
       const map = {};
-      const norm = (value) => String(value || '').trim()
-        .replace(/[إأآ]/g, 'ا')
-        .replace(/ا{2,}/g, 'ا')
-        .replace(/\s+/g, ' ');
-
-      // عناوين حضوري كثيراً ما تصل من PDF.js ككلمات مستقلة؛ نعيد جمع الكلمات
-      // المتجاورة هندسياً قبل تحديد العمود، مع الاحتفاظ بمركز كل كلمة منفردة.
-      const ordered = [...headerLine.items].sort((a, b) => b.xCenter - a.xCenter);
-      const clusters = [];
-      for (const item of ordered) {
-        const left = Math.min(item.x, item.xRight);
-        const right = Math.max(item.x, item.xRight);
-        const last = clusters[clusters.length - 1];
-        if (last && last.items.length) {
-          const lastLeft = Math.min(...last.items.map(x => Math.min(x.x, x.xRight)));
-          const gap = lastLeft - right;
-          if (gap <= 18 && gap >= -8) {
-            last.items.push(item);
-            continue;
-          }
-        }
-        clusters.push({ items: [item] });
-      }
-
-      for (const cluster of clusters) {
-        const phrase = cluster.items.map(x => norm(x.str)).join(' ');
-        const center = cluster.items.reduce((s, x) => s + x.xCenter, 0) / cluster.items.length;
-        const tokenCenter = (pattern) => {
-          const found = cluster.items.find(x => pattern.test(norm(x.str)));
-          return found ? found.xCenter : center;
-        };
-
-        if (/^(م|م\.)$/.test(phrase)) map.serial = center;
-        if (/(?:الاسم|االسم|السم)/.test(phrase)) map.name = center;
-        if (phrase.includes('الهوية')) map.id = tokenCenter(/الهوية/);
-
-        // عمودا المدرسة عنوانهما مركب من كلمتين، ولا يجوز تفسير كلمة
-        // "الحضور/الانصراف" داخلهما على أنها عمود وقت.
-        if (phrase.includes('مدرسة') && phrase.includes('حضور')) {
-          map.schoolIn = center;
-          continue;
-        }
-        if (phrase.includes('مدرسة') && /(?:انصراف|النصراف)/.test(phrase)) {
-          map.schoolOut = center;
-          continue;
-        }
-
-        // عمود الوقت يحمل عنوانين متجاورين: حضور + تأخر، وانصراف + مبكر.
-        if (phrase.includes('حضور') && phrase.includes('تاخر')) {
-          map.checkIn = tokenCenter(/حضور/);
-          map.late = tokenCenter(/تاخر/);
-          continue;
-        }
-        if (phrase.includes('انصراف') && phrase.includes('مبكر')) {
-          map.checkOut = tokenCenter(/انصراف/);
-          map.early = tokenCenter(/مبكر/);
-          continue;
-        }
-
-        if (phrase.includes('مبكر')) map.early = center;
-        if (phrase.includes('تاخر')) map.late = center;
-        if (/(?:اجازات|الاجازات|االاجازات|استئذان|الاستئذان|االاستئذان)/.test(phrase)) map.leave = center;
-      }
-
-      // دعم نسخ PDF التي تضع كل عنوان في عنصر منفصل تماماً.
-      if (!Number.isFinite(map.checkIn)) {
-        const x = ordered.find(i => /حضور/.test(norm(i.str)) && i.xCenter > (map.id || 0) - 100 && i.xCenter > 540);
-        if (x) map.checkIn = x.xCenter;
-      }
-      if (!Number.isFinite(map.checkOut)) {
-        const x = ordered.find(i => /انصراف/.test(norm(i.str)) && i.xCenter > 300 && i.xCenter < 430);
-        if (x) map.checkOut = x.xCenter;
+      for (const it of headerLine.items) {
+        const s = fixSpacedArabic(it.str);
+        if (s === 'م' || s === 'م.') map.serial = it.xCenter;
+        if (s.includes('الاسم')) map.name = it.xCenter;
+        if (s.includes('الهوية')) map.id = it.xCenter;
+        if (s.includes('مبكر')) map.early = it.xCenter;
+        else if (s.includes('تأخر') || s.includes('تاخر')) map.late = it.xCenter;
+        else if (s.includes('مدرسة الحضور')) map.schoolIn = it.xCenter;
+        else if (s.includes('مدرسة الانصراف') || s.includes('مدرسة الإنصراف')) map.schoolOut = it.xCenter;
+        else if (s.includes('حضور')) map.checkIn = it.xCenter;
+        else if (s.includes('انصراف') || s.includes('إنصراف')) map.checkOut = it.xCenter;
+        else if (s.includes('الإجازات') || s.includes('الاستئذان')) map.leave = it.xCenter;
       }
       return map;
     }
 
+    // دمج الحروف العربية المتقطعة التي تفصلها مكتبة PDF.js بمسافات (مثل: ا ح م د -> احمد)
+    function fixSpacedArabic(text) {
+      if (!text) return '';
+      let s = String(text).replace(/\s+/g, ' ').trim();
+      const tokens = s.split(' ');
+      const singleArCount = tokens.filter((t) => /^[\u0600-\u06FF]$/.test(t)).length;
+      if (tokens.length >= 2 && singleArCount / tokens.length >= 0.6) {
+        s = tokens.join('');
+      }
+      return s;
+    }
+
     // تصنيف محتويات خلية/شريحة معلم واحد بدقة عالية بالاعتماد على ترتيب X من اليمين إلى اليسار
     function classifyRowBandItems(bandItems, anchor, medianIdX, colAnchors) {
-      // التصنيف حسب مركز كل عمود في ترويسة التقرير، لا حسب يمين/يسار الهوية؛
-      // فهذا يمنع انتقال اسم المدرسة إلى الاسم أو اختلاط أوقات الحضور والانصراف.
       const keys = ['serial','name','id','checkIn','late','schoolIn','checkOut','early','schoolOut','leave'];
       const centers = {};
       for (const k of keys) if (Number.isFinite(colAnchors[k])) centers[k] = colAnchors[k];
+
+      // خطة بديلة ذكية في حال لم يتم اكتشاف ترويسة الجدول تلقائياً من PDF
+      const hasValidHeader = Object.keys(centers).length >= 3;
+      if (!hasValidHeader) {
+        const refIdX = Number.isFinite(medianIdX) ? medianIdX : anchor.x;
+        const rightItems = [];
+        const leftItems = [];
+        for (const it of bandItems) {
+          if (it.str.includes(anchor.id) && Math.abs(it.xCenter - anchor.x) < 70) {
+            const tm = it.str.match(/\b\d{1,2}:\d{2}\b/g) || [];
+            if (tm.length) leftItems.push({ ...it, str: tm[0], xCenter: refIdX - 10 });
+            continue;
+          }
+          if (it.xCenter > refIdX + 8) rightItems.push(it);
+          else leftItems.push(it);
+        }
+
+        // استخراج الرقم التسلسلي والاسم من يمين رقم الهوية
+        let serial = null;
+        rightItems.sort((a, b) => b.x - a.x);
+        const nameParts = [];
+        for (const it of rightItems) {
+          const clean = it.str.trim();
+          if (!serial && /^\d{1,3}$/.test(clean)) {
+            serial = Number(clean);
+          } else if (!/^\d+$/.test(clean)) {
+            nameParts.push(clean);
+          }
+        }
+        const name = fixSpacedArabic(nameParts.join(' ').replace(/\b\d{1,3}\b/g, '').replace(/[0-9٠-٩]{5,}/g, '').trim());
+
+        // استخراج الأوقات والنصوص من يسار رقم الهوية (مرتبة من اليمين إلى اليسار)
+        leftItems.sort((a, b) => b.x - a.x);
+        const times = [];
+        const texts = [];
+        for (const it of leftItems) {
+          const tm = it.str.match(/\b\d{1,2}:\d{2}\b/g);
+          if (tm) times.push(...tm);
+          const nonTime = fixSpacedArabic(it.str.replace(/\b\d{1,2}:\d{2}\b/g, '').trim());
+          if (nonTime && !/^\d+$/.test(nonTime)) texts.push(nonTime);
+        }
+
+        let checkIn = '', lateRaw = '', checkOut = '', earlyRaw = '';
+        if (times.length >= 4) {
+          checkIn = times[0]; lateRaw = times[1]; checkOut = times[2]; earlyRaw = times[3];
+        } else if (times.length === 3) {
+          checkIn = times[0]; checkOut = times[1]; earlyRaw = times[2];
+        } else if (times.length === 2) {
+          checkIn = times[0]; checkOut = times[1];
+        } else if (times.length === 1) {
+          checkIn = times[0];
+        }
+
+        const joinedLeft = texts.join(' ').trim();
+        let leaveLabel = '';
+        let schoolIn = '';
+        if (/غياب|غائب/.test(joinedLeft)) leaveLabel = 'غياب';
+        else if (/مرضي/.test(joinedLeft)) leaveLabel = 'إجازة مرضية';
+        else if (/اضطرار/.test(joinedLeft)) leaveLabel = 'إجازة اضطرارية';
+        else if (/سنوي|اجاز|إجاز/.test(joinedLeft)) leaveLabel = 'اجازة سنوية';
+        else if (/شخصي|طارئ|استئذان/.test(joinedLeft)) leaveLabel = 'شخصي - طارئ';
+
+        const schoolMatch = joinedLeft.match(/(ثانوية|متوسطة|ابتدائية)[^\n]*/);
+        if (schoolMatch) schoolIn = schoolMatch[0].replace(/(شخصي|طارئ|غياب|اجازة).*/g, '').trim();
+
+        let status = 'present';
+        if (!checkIn && !checkOut) {
+          if (/غياب|غائب/.test(leaveLabel)) status = 'absent';
+          else if (/مرضي/.test(leaveLabel)) status = 'sick';
+          else if (/اضطرار/.test(leaveLabel)) status = 'emergency_leave';
+          else if (/اجاز|إجاز|سنوي/.test(leaveLabel)) status = 'leave';
+          else status = 'absent';
+        }
+
+        return {
+          serial, id: anchor.id, name, status, checkIn, checkOut,
+          pdfLate: timeToMins(lateRaw) ?? 0,
+          pdfEarly: timeToMins(earlyRaw) ?? 0,
+          schoolIn, schoolOut: schoolIn, leaveLabel,
+          parseWarning: (!name) ? 'تعذر التحقق من الاسم في هذا الصف؛ راجع صورة التقرير قبل الاعتماد.' : ''
+        };
+      }
+
       if (!Number.isFinite(centers.id)) centers.id = anchor.x;
       const usable = Object.entries(centers).filter(([,x]) => Number.isFinite(x));
       const cells = Object.fromEntries(keys.map(k => [k, []]));
@@ -1875,78 +1905,16 @@
           continue;
         }
         if (!usable.length) continue;
-
-        // أسماء المدارس طويلة وتمتد أحياناً خارج مركز العمود؛ لذلك نخصص لها
-        // نطاقاً أفقياً أوسع قليلاً كي لا تنتقل كلماتها إلى أعمدة الأوقات المجاورة.
-        const x = it.xCenter;
-        // عمود الاسم ملاصق لعمود التسلسل؛ بعض الكلمات الأولى تقع أقرب هندسياً
-        // إلى رقم التسلسل، لذا نعتمد حدود العمود لا أقرب مركز فقط.
-        if (Number.isFinite(centers.name) && Number.isFinite(centers.serial) && Number.isFinite(centers.id)) {
-          const nameMin = (centers.name + centers.id) / 2 - 15;
-          const nameMax = (centers.name + centers.serial) / 2 + 15;
-          if (x >= nameMin && x <= nameMax) {
-            cells.name.push(it);
-            continue;
-          }
-        }
-        if (Number.isFinite(centers.schoolIn) && Number.isFinite(centers.checkIn) && Number.isFinite(centers.early)) {
-          const schoolInMin = (centers.schoolIn + centers.early) / 2 - 20;
-          const schoolInMax = (centers.schoolIn + centers.checkIn) / 2 + 20;
-          if (x >= schoolInMin && x <= schoolInMax) {
-            cells.schoolIn.push(it);
-            continue;
-          }
-        }
-        if (Number.isFinite(centers.schoolOut) && Number.isFinite(centers.leave) && Number.isFinite(centers.early)) {
-          const schoolOutMin = (centers.schoolOut + centers.leave) / 2 - 15;
-          const schoolOutMax = (centers.schoolOut + centers.early) / 2 + 25;
-          if (x >= schoolOutMin && x <= schoolOutMax) {
-            cells.schoolOut.push(it);
-            continue;
-          }
-        }
-
         const nearest = usable.reduce((best, cur) =>
           Math.abs(it.xCenter-cur[1]) < Math.abs(it.xCenter-best[1]) ? cur : best);
         cells[nearest[0]].push(it);
       }
 
-      // إعادة تركيب النصوص التي يفصلها PDF.js إلى عناصر/حروف صغيرة.
-      // نعتمد على المسافة الهندسية بين العناصر حتى لا يظهر فراغ بين كل حرف.
-      const cellText = (key) => {
-        const ordered = [...cells[key]].sort((a,b) =>
-          Math.abs(b.y-a.y) > 3 ? b.y-a.y : b.xCenter-a.xCenter
-        );
-        const lines = [];
-        for (const item of ordered) {
-          let line = [...lines].reverse().find(l => Math.abs(l.y-item.y) <= 3);
-          if (!line) {
-            line = { y: item.y, items: [] };
-            lines.push(line);
-          }
-          line.items.push(item);
-        }
-        return lines.map(line => {
-          line.items.sort((a,b) => b.xCenter-a.xCenter);
-          let out = '';
-          let previous = null;
-          for (const item of line.items) {
-            const value = String(item.str || '').trim();
-            if (!value) continue;
-            if (previous) {
-              const prevLeft = Math.min(previous.x, previous.xRight);
-              const currRight = Math.max(item.x, item.xRight);
-              const horizontalGap = prevLeft - currRight;
-              out += horizontalGap > 2.8 ? ' ' : '';
-            }
-            out += value;
-            previous = item;
-          }
-          return out;
-        }).join(' ').replace(/\s+/g,' ').trim();
-      };
+      const cellText = (key) => cells[key]
+        .sort((a,b) => Math.abs(b.y-a.y) > 3 ? b.y-a.y : b.x-a.x)
+        .map(i => i.str).join(' ').replace(/\s+/g,' ').trim();
       const getTime = key => (cellText(key).match(/\b\d{1,2}:\d{2}\b/) || [])[0] || '';
-      const cleanCell = key => cellText(key).replace(/\b\d{1,3}\b/g,'').replace(/\s+/g,' ').trim();
+      const cleanCell = key => fixSpacedArabic(cellText(key).replace(/\b\d{1,3}\b/g,'').replace(/\s+/g,' ').trim());
 
       let serial = null;
       const serialText = cellText('serial');
@@ -1958,8 +1926,6 @@
       }
 
       let name = cleanCell('name');
-      // توحيد المسافات بعد إعادة تركيب عناصر النص بحسب مواقعها الهندسية.
-      name = name.replace(/\s+/g,' ').trim();
       name = name.replace(/\b\d{1,3}\b/g,'').replace(/[0-9٠-٩]{5,}/g,'').trim();
 
       const checkIn = getTime('checkIn');
@@ -1968,7 +1934,11 @@
       const earlyRaw = getTime('early');
       const schoolIn = cleanCell('schoolIn');
       const schoolOut = cleanCell('schoolOut');
-      const leaveLabel = cleanCell('leave');
+      let leaveLabel = cleanCell('leave');
+      // منع تسرب اسم المدرسة إلى عمود الإجازات والاستئذانات عند تقارب أعمدة PDF
+      if (/ثانوية|متوسطة|ابتدائية|مسارات|المروج|عبد\s*المجيد|الأمير|الامير/.test(leaveLabel)) {
+        leaveLabel = '';
+      }
       let status = 'present';
       if (!checkIn && !checkOut) {
         if (/غياب|غائب/.test(leaveLabel)) status = 'absent';
@@ -2005,11 +1975,11 @@
     }
 
     function cleanTeacherName(name) {
-      return normalizeArabic(name || '')
+      return fixSpacedArabic(normalizeArabic(name || '')
         .replace(/[|•،,]/g, ' ')
         .replace(/\b\d+\b/g, '')
         .replace(/\s+/g, ' ')
-        .trim();
+        .trim());
     }
 
     // استخراج التاريخ وإحصائيات ملخص حضوري من أعلى الصفحة الأولى
@@ -3495,13 +3465,14 @@
           `🪪 الهوية: ${entry.id || '-'}`,
           `🏫 المدرسة: ${state.settings.defaultSchool}`,
           `────────────────`,
-          `⏱️ إجمالي التأخر: ${minsToHHMM(entry.totalLateMin)} (${entry.lateDays} أيام)`,
-          `🚪 إجمالي الانصراف المبكر: ${minsToHHMM(entry.totalEarlyMin)} (${entry.earlyDays} أيام)`,
-          `📝 إجمالي الاستئذانات: ${minsToHHMM(entry.totalPermMin)} (${entry.permDays} مرات)`,
-          `🚫 الغياب: ${entry.absentDays} | الإجازات: ${entry.leaveDays}`,
-          `🧮 *المجموع الكلي: ${minsToHHMM(entry.totalEffectiveMin)} (${entry.totalEffectiveMin} دقيقة)*`,
+          `📅 أيام الحضور: ${entry.presentDays} من ${entry.daysTotal}`,
+          `⏱️ إجمالي التأخر: ${minsToHHMM(entry.totalLateMin)} (${entry.totalLateMin} د)`,
+          `🚪 الانصراف المبكر: ${minsToHHMM(entry.totalEarlyMin)} (${entry.totalEarlyMin} د)`,
+          `📝 الاستئذانات: ${entry.permDays} مرات (${minsToHHMM(entry.totalPermMin)})`,
+          `🧮 المجموع الكلي: ${minsToHHMM(entry.totalEffectiveMin)} (${entry.totalEffectiveMin} د)`,
+          `🚫 الغياب: ${entry.absentDays} | الإجازة: ${entry.leaveDays}`,
         ];
-        copyText(lines.join('\n'), 'تم نسخ بطاقة المعلم للواتساب.');
+        copyText(lines.join('\n'), 'تم نسخ بطاقة المعلم للواتساب!');
       };
 
       document.getElementById('detailPrintBtn').onclick = () => printTeacherStatement(entry);
@@ -3510,7 +3481,7 @@
     }
 
     // =========================================================================
-    // 12. إعدادات الدوام وإضافة معلم وحذف يوم
+    // 12. الإعدادات وإضافة معلم وإدارة الأرشيف
     // =========================================================================
     function openSettingsModal() {
       closeAllDropdowns();
@@ -3519,8 +3490,14 @@
       document.getElementById('setGrace').value = state.settings.graceMins;
       document.getElementById('setDeductMins').value = state.settings.deductThresholdMins;
       document.getElementById('setSchoolName').value = state.settings.defaultSchool;
-      document.querySelectorAll('input[name="calcMode"]').forEach((r) => (r.checked = r.value === state.settings.calcMode));
-      document.querySelectorAll('input[name="permMode"]').forEach((r) => (r.checked = r.value === state.settings.permMode));
+
+      document.querySelectorAll('input[name="calcMode"]').forEach((el) => {
+        el.checked = el.value === state.settings.calcMode;
+      });
+      document.querySelectorAll('input[name="permMode"]').forEach((el) => {
+        el.checked = el.value === state.settings.permMode;
+      });
+
       openModal('settingsModal');
     }
 
@@ -3542,16 +3519,15 @@
       saveState();
       closeModal('settingsModal');
       renderAll();
-      showToast('تم تحديث إعدادات الدوام وإعادة حساب جميع السجلات فوراً.', 'success');
+      showToast('تم حفظ الإعدادات وإعادة احتساب جميع السجلات فوراً.', 'success');
     }
 
     function openAddTeacherModal() {
       closeAllDropdowns();
       document.getElementById('addName').value = '';
       document.getElementById('addId').value = '';
-      const shift = getOfficialShift(state.days[state.activeDayKey]);
-      document.getElementById('addCheckIn').value = shift.start;
-      document.getElementById('addCheckOut').value = shift.end;
+      document.getElementById('addCheckIn').value = state.settings.shiftStart;
+      document.getElementById('addCheckOut').value = state.settings.shiftEnd;
       document.getElementById('addStatus').value = 'present';
       openModal('addTeacherModal');
     }
@@ -3564,20 +3540,22 @@
       const name = document.getElementById('addName').value.trim();
       const id = normalizeDigits(document.getElementById('addId').value).replace(/\D/g, '');
       const status = document.getElementById('addStatus').value;
-      const maxSerial = day.records.reduce((m, r) => Math.max(m, r.serial || 0), 0);
+      const checkIn = status === 'present' ? document.getElementById('addCheckIn').value : '';
+      const checkOut = status === 'present' ? document.getElementById('addCheckOut').value : '';
+      const nextSerial = day.records.reduce((m, r) => Math.max(m, r.serial || 0), 0) + 1;
 
       day.records.push({
-        rowId: `manual_${Date.now()}`,
-        serial: maxSerial + 1,
+        rowId: `manual_${Date.now()}_${nextSerial}`,
+        serial: nextSerial,
         name,
         id,
         status,
-        checkIn: status === 'present' ? document.getElementById('addCheckIn').value : '',
-        checkOut: status === 'present' ? document.getElementById('addCheckOut').value : '',
+        checkIn,
+        checkOut,
         pdfLate: 0,
         pdfEarly: 0,
-        schoolIn: status === 'present' ? day.schoolName : '',
-        schoolOut: status === 'present' ? day.schoolName : '',
+        schoolIn: status === 'present' ? (day.schoolName || state.settings.defaultSchool) : '',
+        schoolOut: status === 'present' ? (day.schoolName || state.settings.defaultSchool) : '',
         leaveLabel: status === 'present' ? '' : (status === 'absent' ? 'غياب' : 'اجازة سنوية'),
         hasPermission: false,
         permType: '',
@@ -3592,22 +3570,38 @@
       saveState();
       closeModal('addTeacherModal');
       renderAll();
-      showToast(`تمت إضافة المعلم «${name}» بنجاح.`, 'success');
+      showToast(`تمت إضافة المعلم «${name}» إلى اليوم الحالي.`, 'success');
     }
 
     function confirmDeleteCurrentDay() {
+      const keys = Object.keys(state.days);
       const day = state.days[state.activeDayKey];
       if (!day) return;
+      if (keys.length <= 1) {
+        showConfirm(
+          'حذف اليوم الوحيد',
+          `هذا هو اليوم الوحيد المحفوظ في الأرشيف. عند حذفه سيتم تفريغ البيانات وإعادة عرض رسالة عدم وجود أيام. هل تريد المتابعة؟`,
+          () => {
+            delete state.days[state.activeDayKey];
+            const sample = buildDefaultThursdaySample();
+            state.days[sample.dayKey] = sample;
+            state.activeDayKey = sample.dayKey;
+            saveState();
+            renderAll();
+            showToast('تمت إعادة ضبط الأرشيف.', 'info');
+          }
+        );
+        return;
+      }
       showConfirm(
         'حذف اليوم من الأرشيف',
-        `سيتم حذف جميع بيانات يوم «${day.label}» نهائياً من الأرشيف المحلي.`,
+        `هل أنت متأكد من حذف بيانات «${day.label}» (${day.records.length} معلم) نهائياً؟`,
         () => {
           delete state.days[state.activeDayKey];
-          state.activeDayKey = Object.keys(state.days).sort().reverse()[0] || '';
-          if (!state.activeDayKey) state.viewMode = 'daily';
+          state.activeDayKey = Object.keys(state.days).sort().reverse()[0];
           saveState();
           renderAll();
-          showToast('تم حذف اليوم بنجاح.', 'success');
+          showToast('تم حذف اليوم من الأرشيف.', 'success');
         }
       );
     }
@@ -3615,125 +3609,159 @@
     function confirmResetSample() {
       closeAllDropdowns();
       showConfirm(
-        'إعادة تحميل نموذج الخميس',
-        'سيتم إعادة إدراج بيانات يوم الخميس 8 رجب 1448 هـ الأصلية (47 معلم) كما وردت في ملف PDF المرفق.',
+        'إعادة تحميل بيانات الخميس المرفقة',
+        'سيتم استعادة سجل يوم الخميس 8 رجب 1448 هـ (47 معلم) كما ورد في ملفك الأصلي. لن يتم حذف الأيام الأخرى.',
         () => {
           const sample = buildDefaultThursdaySample();
           state.days[sample.dayKey] = sample;
           state.activeDayKey = sample.dayKey;
+          state.settings.shiftStart = '06:45';
+          state.settings.shiftEnd = '13:15';
           state.viewMode = 'daily';
           saveState();
           renderAll();
-          showToast('تمت إعادة تحميل بيانات يوم الخميس بنجاح.', 'success');
+          showToast('تمت استعادة بيانات الخميس بنجاح.', 'success');
         }
       );
     }
 
     // =========================================================================
-    // 13. التقارير والطباعة والتصدير (Excel CSV / JSON / واتساب)
+    // 13. النسخ للواتساب + الطباعة الرسمية + التصدير (Excel/CSV & JSON)
     // =========================================================================
-    function copyReportText(type) {
+    function copyText(text, msg = 'تم النسخ إلى الحافظة!') {
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(() => showToast(msg, 'success')).catch(() => fallbackCopy(text, msg));
+      } else {
+        fallbackCopy(text, msg);
+      }
+    }
+
+    function fallbackCopy(text, msg) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(msg, 'success');
+      } catch (_) {
+        showToast('تعذر النسخ التلقائي.', 'error');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function copyReportText(kind) {
       closeAllDropdowns();
       const day = state.days[state.activeDayKey];
-      if (!day && type !== 'cumulative') return;
+      if (!day && kind !== 'cumulative') return;
 
-      let text = '';
-      if (type === 'cumulative') {
-        const list = Object.values(buildCumulativeMap()).sort((a, b) => b.totalEffectiveMin - a.totalEffectiveMin);
-        const lines = [
-          `📊 *التقرير التراكمي — نظام حضوري*`,
-          `🏫 ${state.settings.defaultSchool}`,
-          `📅 عدد الأيام: ${Object.keys(state.days).length}`,
-          `────────────────`,
-        ];
-        list.filter((x) => x.totalEffectiveMin > 0 || x.absentDays > 0).forEach((x, i) => {
-          lines.push(`${i + 1}. ${x.name} | تأخر: ${minsToHHMM(x.totalLateMin)} | مبكر: ${minsToHHMM(x.totalEarlyMin)} | استئذان: ${x.permDays} | المجموع: *${minsToHHMM(x.totalEffectiveMin)}*`);
-        });
-        text = lines.join('\n');
-      } else {
+      if (kind === 'summary') {
         const st = calculateDayStats(day);
-        const enriched = day.records.map((r) => ({ r, m: computeRecordMetrics(r, day) }));
-        if (type === 'summary') {
-          text = [
-            `📋 *ملخص الحضور والانصراف — نظام حضوري*`,
-            `🏫 ${day.schoolName}`,
-            `📅 ${day.label}`,
-            `🕒 الدوام: ${state.settings.shiftStart} - ${state.settings.shiftEnd}`,
-            `────────────────`,
-            `👥 إجمالي المعلمين: ${st.total}`,
-            `✅ الحضور: ${st.present}`,
-            `🚫 الغياب والإجازات: ${st.absent} (${st.absentPure} غياب / ${st.leaveCount} إجازة)`,
-            `⏱️ المتأخرون: ${st.lateCount} بإجمالي ${minsToHHMM(st.lateMins)} (${st.lateMins} د)`,
-            `🚪 الانصراف المبكر: ${st.earlyCount} بإجمالي ${minsToHHMM(st.earlyMins)} (${st.earlyMins} د)`,
-            `📝 المستأذنون: ${st.permCount} بإجمالي ${minsToHHMM(st.permMins)}`,
-            `🧮 *المجموع الكلي: ${minsToHHMM(st.grandMins)} (${st.grandMins} دقيقة)*`,
-          ].join('\n');
-        } else if (type === 'late') {
-          const items = enriched.filter((x) => x.r.status === 'present' && x.m.lateMin > 0).sort((a, b) => b.m.lateMin - a.m.lateMin);
-          text = [`⏱️ *قائمة المتأخرين — ${day.label}*`, ...items.map((x, i) => `${i + 1}. ${x.r.name} — حضور: ${x.r.checkIn} | تأخر: ${minsToHHMM(x.m.lateMin)}`)].join('\n');
-        } else if (type === 'early') {
-          const items = enriched.filter((x) => x.r.status === 'present' && x.m.earlyMin > 0).sort((a, b) => b.m.earlyMin - a.m.earlyMin);
-          text = [`🚪 *قائمة الانصراف المبكر — ${day.label}*`, ...items.map((x, i) => `${i + 1}. ${x.r.name} — انصراف: ${x.r.checkOut} | مبكر: ${minsToHHMM(x.m.earlyMin)}${x.r.hasPermission ? ` (${x.r.permType})` : ''}`)].join('\n');
-        } else if (type === 'permissions') {
-          const items = enriched.filter((x) => x.r.status === 'present' && x.r.hasPermission);
-          text = [`📝 *قائمة المستأذنين — ${day.label}*`, ...items.map((x, i) => `${i + 1}. ${x.r.name} — ${x.r.permType}${x.m.permMin ? ` | ${minsToHHMM(x.m.permMin)}` : ''}`)].join('\n');
-        } else if (type === 'absent') {
-          const items = enriched.filter((x) => x.r.status !== 'present');
-          text = [`🚫 *قائمة الغائبين والإجازات — ${day.label}*`, ...items.map((x, i) => `${i + 1}. ${x.r.name} — ${x.r.leaveLabel || 'غياب'}`)].join('\n');
-        }
+        const txt = [
+          `📋 *ملخص الحضور والانصراف اليومي — نظام حضوري*`,
+          `🏫 ${day.schoolName}`,
+          `📅 ${day.label}`,
+          `⏰ الدوام: ${getOfficialShift(state.days[state.activeDayKey]).start} - ${getOfficialShift(state.days[state.activeDayKey]).end}`,
+          `────────────────`,
+          `👥 إجمالي المعلمين: ${st.total}`,
+          `✅ الحاضرون: ${st.present}`,
+          `🚫 الغياب والإجازات: ${st.absent} (${st.absentPure} غياب • ${st.leaveCount} إجازة)`,
+          `⏱️ المتأخرون: ${st.lateCount} معلم (إجمالي ${minsToHHMM(st.lateMins)} / ${st.lateMins} د)`,
+          `🚪 الانصراف المبكر: ${st.earlyCount} معلم (إجمالي ${minsToHHMM(st.earlyMins)} / ${st.earlyMins} د)`,
+          `📝 المستأذنون: ${st.permCount} معلم (${minsToHHMM(st.permMins)})`,
+          `🧮 المجموع الكلي (تأخر + مبكر): ${minsToHHMM(st.grandMins)} (${st.grandMins} د)`,
+        ].join('\n');
+        copyText(txt, 'تم نسخ ملخص اليوم للواتساب!');
+      } else if (kind === 'late') {
+        const rows = day.records.map((r) => ({ r, m: computeRecordMetrics(r, day) })).filter((x) => x.m.isPresent && x.m.lateMin > 0).sort((a, b) => b.m.lateMin - a.m.lateMin);
+        const txt = [`⏱️ *قائمة المتأخرين — ${day.label}*`, `عدد المتأخرين: ${rows.length}`, `────────────────`, ...rows.map((x, i) => `${i + 1}. ${x.r.name} — حضور: ${x.r.checkIn} | تأخر: ${minsToHHMM(x.m.lateMin)} (${x.m.lateMin} د)`)].join('\n');
+        copyText(txt, 'تم نسخ قائمة المتأخرين!');
+      } else if (kind === 'early') {
+        const rows = day.records.map((r) => ({ r, m: computeRecordMetrics(r, day) })).filter((x) => x.m.isPresent && x.m.earlyMin > 0).sort((a, b) => b.m.earlyMin - a.m.earlyMin);
+        const txt = [`🚪 *قائمة الانصراف المبكر — ${day.label}*`, `العدد: ${rows.length}`, `────────────────`, ...rows.map((x, i) => `${i + 1}. ${x.r.name} — انصراف: ${x.r.checkOut} | مبكر: ${minsToHHMM(x.m.earlyMin)} (${x.m.earlyMin} د)${x.r.hasPermission ? ` [${x.r.permType}]` : ''}`)].join('\n');
+        copyText(txt, 'تم نسخ قائمة الانصراف المبكر!');
+      } else if (kind === 'permissions') {
+        const rows = day.records.map((r) => ({ r, m: computeRecordMetrics(r, day) })).filter((x) => x.m.isPresent && x.r.hasPermission);
+        const txt = [`📝 *قائمة المستأذنين — ${day.label}*`, `العدد: ${rows.length}`, `────────────────`, ...rows.map((x, i) => `${i + 1}. ${x.r.name} — ${x.r.permType}${x.m.permMin ? ` (${minsToHHMM(x.m.permMin)})` : ''} | انصراف: ${x.r.checkOut || '-'}`)].join('\n');
+        copyText(txt, 'تم نسخ قائمة المستأذنين!');
+      } else if (kind === 'absent') {
+        const rows = day.records.filter((r) => r.status !== 'present');
+        const txt = [`🚫 *قائمة الغياب والإجازات — ${day.label}*`, `العدد: ${rows.length}`, `────────────────`, ...rows.map((r, i) => `${i + 1}. ${r.name} (${r.leaveLabel || 'غياب'})`)].join('\n');
+        copyText(txt, 'تم نسخ قائمة الغائبين والإجازات!');
+      } else if (kind === 'cumulative') {
+        const list = Object.values(buildCumulativeMap()).sort((a, b) => b.totalEffectiveMin - a.totalEffectiveMin);
+        const txt = [
+          `🧮 *التقرير التراكمي — نظام حضوري (${Object.keys(state.days).length} يوم)*`,
+          `🏫 ${state.settings.defaultSchool}`,
+          `────────────────`,
+          ...list.filter((x) => x.totalEffectiveMin > 0 || x.absentDays > 0).map((x, i) => `${i + 1}. ${x.name}: تأخر ${minsToHHMM(x.totalLateMin)} | مبكر ${minsToHHMM(x.totalEarlyMin)} | المجموع ${minsToHHMM(x.totalEffectiveMin)}${x.absentDays ? ` | غياب ${x.absentDays}` : ''}`),
+        ].join('\n');
+        copyText(txt, 'تم نسخ التقرير التراكمي!');
       }
-      copyText(text, 'تم نسخ التقرير إلى الحافظة بنجاح!');
     }
 
     function printReport(mode) {
       closeAllDropdowns();
       const box = document.getElementById('printContainer');
-      const day = state.days[state.activeDayKey];
+      const now = new Date().toLocaleString('ar-SA');
 
-      if (mode === 'daily' && day) {
+      if (mode === 'daily') {
+        const day = state.days[state.activeDayKey];
+        if (!day) return;
         const st = calculateDayStats(day);
         const rowsHtml = day.records.map((r) => {
           const m = computeRecordMetrics(r, day);
           return `
             <tr>
               <td style="text-align:center">${r.serial}</td>
-              <td style="font-weight:700">${escapeHtml(r.name)}</td>
-              <td style="text-align:center;direction:ltr">${escapeHtml(r.id)}</td>
+              <td style="font-weight:bold">${escapeHtml(r.name)}</td>
+              <td style="text-align:center;direction:ltr">${escapeHtml(r.id || '-')}</td>
               <td style="text-align:center">${r.status === 'present' ? 'حاضر' : escapeHtml(r.leaveLabel || 'غياب')}</td>
               <td style="text-align:center;direction:ltr">${r.checkIn || '-'}</td>
-              <td style="text-align:center;direction:ltr;font-weight:700">${m.lateMin ? minsToHHMM(m.lateMin) : '-'}</td>
+              <td style="text-align:center;direction:ltr">${m.lateMin ? minsToHHMM(m.lateMin) : '-'}</td>
               <td style="text-align:center;direction:ltr">${r.checkOut || '-'}</td>
-              <td style="text-align:center;direction:ltr;font-weight:700">${m.earlyMin ? minsToHHMM(m.earlyMin) : '-'}</td>
+              <td style="text-align:center;direction:ltr">${m.earlyMin ? minsToHHMM(m.earlyMin) : '-'}</td>
               <td style="text-align:center">${r.hasPermission ? `${escapeHtml(r.permType)}${m.permMin ? ` (${minsToHHMM(m.permMin)})` : ''}` : '-'}</td>
-              <td style="text-align:center;direction:ltr;font-weight:700">${m.effectiveTotalMin ? minsToHHMM(m.effectiveTotalMin) : '-'}</td>
+              <td style="text-align:center;direction:ltr;font-weight:bold">${m.effectiveTotalMin ? minsToHHMM(m.effectiveTotalMin) : '-'}</td>
               <td style="text-align:center;direction:ltr">${m.actualWorkMin ? minsToHHMM(m.actualWorkMin) : '-'}</td>
             </tr>
           `;
         }).join('');
 
         box.innerHTML = `
-          <div style="font-family:'IBM Plex Sans Arabic',Tahoma,sans-serif;direction:rtl;">
-            <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #0b634c;padding-bottom:8px;margin-bottom:10px;">
+          <div style="direction:rtl; font-family:'IBM Plex Sans Arabic',Tahoma,sans-serif;">
+            <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #0a5c47; padding-bottom:8px; margin-bottom:10px;">
               <div>
-                <h1 style="font-size:16px;font-weight:800;color:#0b634c;margin:0">تقرير الحضور والانصراف والاستئذان اليومي</h1>
-                <p style="font-size:11px;margin:2px 0">المدرسة: ${escapeHtml(day.schoolName)} | التاريخ: ${escapeHtml(day.label)}</p>
+                <h2 style="margin:0; font-size:15px; color:#084737;">تقرير الحضور والتأخر والانصراف والاستئذان اليومي</h2>
+                <p style="margin:2px 0 0; font-size:11px;">${escapeHtml(day.schoolName)} — ${escapeHtml(day.label)}</p>
               </div>
-              <div style="text-align:left;font-size:10px;color:#475569">
-                <div>الدوام الرسمي: ${state.settings.shiftStart} - ${state.settings.shiftEnd}</div>
-                <div>الموظفون: ${st.total} | الحضور: ${st.present} | الغياب: ${st.absent} | التأخر: ${minsToHHMM(st.lateMins)} | المبكر: ${minsToHHMM(st.earlyMins)}</div>
+              <div style="text-align:left; font-size:10px; color:#475569;">
+                <div>الدوام: ${getOfficialShift(state.days[state.activeDayKey]).start} - ${getOfficialShift(state.days[state.activeDayKey]).end}</div>
+                <div>تاريخ الطباعة: ${escapeHtml(now)}</div>
               </div>
+            </div>
+            <div style="display:grid; grid-template-columns:repeat(5,1fr); gap:6px; margin-bottom:10px; text-align:center; font-size:10px;">
+              <div style="border:1px solid #cbd5e1; padding:5px;"><strong>الإجمالي / الحضور</strong><br/>${st.present} من ${st.total}</div>
+              <div style="border:1px solid #cbd5e1; padding:5px;"><strong>إجمالي التأخر</strong><br/>${minsToHHMM(st.lateMins)} (${st.lateCount} معلم)</div>
+              <div style="border:1px solid #cbd5e1; padding:5px;"><strong>انصراف مبكر</strong><br/>${minsToHHMM(st.earlyMins)} (${st.earlyCount} معلم)</div>
+              <div style="border:1px solid #cbd5e1; padding:5px;"><strong>المجموع الكلي</strong><br/>${minsToHHMM(st.grandMins)} (${st.grandMins} د)</div>
+              <div style="border:1px solid #cbd5e1; padding:5px;"><strong>الغياب / الإجازة</strong><br/>${st.absent} (${st.absentPure} غياب / ${st.leaveCount} إجازة)</div>
             </div>
             <table>
               <thead>
                 <tr>
-                  <th>#</th><th>اسم المعلم</th><th>رقم الهوية</th><th>الحالة</th><th>حضور</th><th>تأخر</th><th>انصراف</th><th>انصراف مبكر</th><th>استئذان</th><th>المجموع</th><th>صافي العمل</th>
+                  <th>#</th><th>اسم المعلم</th><th>رقم الهوية</th><th>الحالة</th>
+                  <th>حضور</th><th>تأخر</th><th>انصراف</th><th>مبكر</th>
+                  <th>استئذان</th><th>المجموع</th><th>صافي العمل</th>
                 </tr>
               </thead>
               <tbody>${rowsHtml}</tbody>
             </table>
-            <div style="display:flex;justify-content:space-between;margin-top:26px;font-size:11px;font-weight:700;padding:0 30px">
-              <div>وكيل شؤون المعلمين: .................................</div>
-              <div>مدير المدرسة: .................................</div>
+            <div style="display:flex; justify-content:space-between; margin-top:24px; font-size:11px; padding:0 40px;">
+              <div>وكيل الشؤون المدرسية: .......................</div>
+              <div>مدير المدرسة: .......................</div>
             </div>
           </div>
         `;
@@ -3742,32 +3770,39 @@
         const rowsHtml = list.map((it, i) => `
           <tr>
             <td style="text-align:center">${i + 1}</td>
-            <td style="font-weight:700">${escapeHtml(it.name)}</td>
-            <td style="text-align:center;direction:ltr">${escapeHtml(it.id)}</td>
+            <td style="font-weight:bold">${escapeHtml(it.name)}</td>
+            <td style="text-align:center;direction:ltr">${escapeHtml(it.id || '-')}</td>
             <td style="text-align:center">${it.presentDays}/${it.daysTotal}</td>
-            <td style="text-align:center">${it.absentDays} غياب / ${it.leaveDays} إجازة</td>
-            <td style="text-align:center;direction:ltr">${minsToHHMM(it.totalLateMin)} (${it.lateDays})</td>
-            <td style="text-align:center;direction:ltr">${minsToHHMM(it.totalEarlyMin)} (${it.earlyDays})</td>
-            <td style="text-align:center;direction:ltr">${minsToHHMM(it.totalPermMin)} (${it.permDays})</td>
-            <td style="text-align:center;direction:ltr;font-weight:700">${minsToHHMM(it.totalEffectiveMin)}</td>
-            <td style="text-align:center">${Math.floor(it.totalEffectiveMin / state.settings.deductThresholdMins)} يوم</td>
+            <td style="text-align:center">${it.absentDays} غ / ${it.leaveDays} إ</td>
+            <td style="text-align:center;direction:ltr">${minsToHHMM(it.totalLateMin)}</td>
+            <td style="text-align:center;direction:ltr">${minsToHHMM(it.totalEarlyMin)}</td>
+            <td style="text-align:center;direction:ltr">${it.permDays ? `${minsToHHMM(it.totalPermMin)} (${it.permDays})` : '-'}</td>
+            <td style="text-align:center;direction:ltr;font-weight:bold">${minsToHHMM(it.totalEffectiveMin)}</td>
+            <td style="text-align:center">${Math.floor(it.totalEffectiveMin / (state.settings.deductThresholdMins || 420))} يوم</td>
           </tr>
         `).join('');
+
         box.innerHTML = `
-          <div style="font-family:'IBM Plex Sans Arabic',Tahoma,sans-serif;direction:rtl;">
-            <div style="border-bottom:3px solid #0b634c;padding-bottom:8px;margin-bottom:10px;">
-              <h1 style="font-size:16px;font-weight:800;color:#0b634c;margin:0">التقرير التراكمي للتأخر والانصراف المبكر والاستئذان</h1>
-              <p style="font-size:11px;margin:2px 0">${escapeHtml(state.settings.defaultSchool)} | عدد الأيام المحتسبة: ${Object.keys(state.days).length} | حد حسم اليوم: ${minsToHHMM(state.settings.deductThresholdMins)}</p>
+          <div style="direction:rtl; font-family:'IBM Plex Sans Arabic',Tahoma,sans-serif;">
+            <div style="border-bottom:2px solid #0a5c47; padding-bottom:8px; margin-bottom:10px; display:flex; justify-content:space-between;">
+              <div>
+                <h2 style="margin:0; font-size:15px; color:#084737;">التقرير التراكمي للتأخر والانصراف المبكر والاستئذان</h2>
+                <p style="margin:2px 0 0; font-size:11px;">${escapeHtml(state.settings.defaultSchool)} — عدد الأيام: ${Object.keys(state.days).length}</p>
+              </div>
+              <div style="font-size:10px;">تاريخ الطباعة: ${escapeHtml(now)}</div>
             </div>
             <table>
               <thead>
-                <tr><th>#</th><th>اسم المعلم</th><th>رقم الهوية</th><th>أيام الحضور</th><th>الغياب/الإجازة</th><th>مجموع التأخر</th><th>مجموع المبكر</th><th>الاستئذان</th><th>المجموع الكلي</th><th>أيام الحسم</th></tr>
+                <tr>
+                  <th>#</th><th>اسم المعلم</th><th>الهوية</th><th>الحضور</th><th>غياب/إجازة</th>
+                  <th>إجمالي التأخر</th><th>إجمالي المبكر</th><th>الاستئذانات</th><th>المجموع الكلي</th><th>الحسم المستحق</th>
+                </tr>
               </thead>
               <tbody>${rowsHtml}</tbody>
             </table>
-            <div style="display:flex;justify-content:space-between;margin-top:26px;font-size:11px;font-weight:700;padding:0 30px">
-              <div>وكيل شؤون المعلمين: .................................</div>
-              <div>مدير المدرسة: .................................</div>
+            <div style="display:flex; justify-content:space-between; margin-top:24px; font-size:11px; padding:0 40px;">
+              <div>وكيل الشؤون المدرسية: .......................</div>
+              <div>مدير المدرسة: .......................</div>
             </div>
           </div>
         `;
@@ -3777,9 +3812,8 @@
     }
 
     function printTeacherStatement(entry) {
-      closeModal('detailModal');
       const box = document.getElementById('printContainer');
-      const histRows = entry.history.map((h) => `
+      const rows = entry.history.map((h) => `
         <tr>
           <td>${escapeHtml(h.dayLabel)}</td>
           <td style="text-align:center">${h.rec.status === 'present' ? 'حاضر' : escapeHtml(h.rec.leaveLabel || 'غياب')}</td>
@@ -3787,27 +3821,28 @@
           <td style="text-align:center;direction:ltr">${h.rec.checkOut || '-'}</td>
           <td style="text-align:center;direction:ltr">${h.metrics.lateMin ? minsToHHMM(h.metrics.lateMin) : '-'}</td>
           <td style="text-align:center;direction:ltr">${h.metrics.earlyMin ? minsToHHMM(h.metrics.earlyMin) : '-'}</td>
-          <td style="text-align:center">${h.rec.hasPermission ? `${escapeHtml(h.rec.permType)} (${minsToHHMM(h.metrics.permMin)})` : '-'}</td>
+          <td style="text-align:center">${h.rec.hasPermission ? escapeHtml(h.rec.permType) : '-'}</td>
         </tr>
       `).join('');
 
       box.innerHTML = `
-        <div style="font-family:'IBM Plex Sans Arabic',Tahoma,sans-serif;direction:rtl;padding:10px">
-          <div style="border-bottom:3px solid #0b634c;padding-bottom:8px;margin-bottom:14px">
-            <h1 style="font-size:18px;font-weight:800;color:#0b634c;margin:0">إفادة / كشف تفصيلي بالحضور والتأخر والانصراف</h1>
-            <p style="font-size:12px;margin:4px 0">المدرسة: ${escapeHtml(state.settings.defaultSchool)}</p>
-          </div>
-          <p style="font-size:13px;margin-bottom:12px">المكرم الأستاذ: <strong>${escapeHtml(entry.name)}</strong> &nbsp;&nbsp;|&nbsp;&nbsp; رقم الهوية: <strong style="direction:ltr">${escapeHtml(entry.id)}</strong></p>
-          <table>
-            <thead><tr><th>التاريخ</th><th>الحالة</th><th>الحضور</th><th>الانصراف</th><th>التأخر</th><th>الانصراف المبكر</th><th>الاستئذان</th></tr></thead>
-            <tbody>${histRows}</tbody>
+        <div style="direction:rtl; font-family:'IBM Plex Sans Arabic',Tahoma,sans-serif; padding:12px;">
+          <h2 style="text-align:center; color:#084737; margin-bottom:4px;">إفادة حضور وتأخر وانصراف معلم</h2>
+          <p style="text-align:center; font-size:11px; margin-bottom:16px;">${escapeHtml(state.settings.defaultSchool)}</p>
+          <p style="font-size:12px;"><strong>اسم المعلم:</strong> ${escapeHtml(entry.name)} &nbsp;&nbsp;|&nbsp;&nbsp; <strong>رقم الهوية:</strong> ${escapeHtml(entry.id || '-')}</p>
+          <table style="margin-top:10px;">
+            <thead>
+              <tr><th>اليوم</th><th>الحالة</th><th>حضور</th><th>انصراف</th><th>تأخر</th><th>انصراف مبكر</th><th>استئذان</th></tr>
+            </thead>
+            <tbody>${rows}</tbody>
           </table>
-          <p style="margin-top:12px;font-size:12px;font-weight:700">
+          <div style="margin-top:14px; font-size:12px; font-weight:bold;">
             إجمالي التأخر: ${minsToHHMM(entry.totalLateMin)} | إجمالي الانصراف المبكر: ${minsToHHMM(entry.totalEarlyMin)} | المجموع الكلي: ${minsToHHMM(entry.totalEffectiveMin)} (${entry.totalEffectiveMin} دقيقة)
-          </p>
-          <div style="display:flex;justify-content:space-between;margin-top:34px;font-size:12px;font-weight:700">
-            <div>توقيع المعلم بالاطلاع: ......................</div>
-            <div>مدير المدرسة: ......................</div>
+          </div>
+          <div style="display:flex; justify-content:space-between; margin-top:40px; font-size:12px;">
+            <div>توقيع المعلم: .......................</div>
+            <div>وكيل المدرسة: .......................</div>
+            <div>مدير المدرسة: .......................</div>
           </div>
         </div>
       `;
@@ -3816,65 +3851,88 @@
 
     function exportCSV(mode) {
       closeAllDropdowns();
-      const rows = [];
-      let filename = 'huduri_report.csv';
+      const BOM = '\uFEFF';
+      let csv = '';
+      let fname = '';
 
       if (mode === 'daily') {
         const day = state.days[state.activeDayKey];
         if (!day) return;
-        filename = `huduri_${day.dayKey}.csv`;
-        rows.push(['#', 'اسم المعلم', 'رقم الهوية', 'الحالة', 'وقت الحضور', 'تأخر (س:د)', 'تأخر (دقائق)', 'وقت الانصراف', 'انصراف مبكر (س:د)', 'مبكر (دقائق)', 'الاستئذان', 'مدة الاستئذان', 'المجموع الكلي', 'صافي العمل', 'المدرسة', 'ملاحظات']);
+        csv += 'م,اسم المعلم,رقم الهوية,الحالة,وقت الحضور,التأخر (HH:MM),التأخر (د),وقت الانصراف,الانصراف المبكر (HH:MM),المبكر (د),نوع الاستئذان,مدة الاستئذان (د),المجموع الكلي (د),صافي العمل (د),ملاحظات\n';
         for (const r of day.records) {
           const m = computeRecordMetrics(r, day);
-          rows.push([
-            r.serial, r.name, r.id, r.status === 'present' ? 'حاضر' : (r.leaveLabel || 'غياب'),
-            r.checkIn || '', minsToHHMM(m.lateMin), m.lateMin, r.checkOut || '',
-            minsToHHMM(m.earlyMin), m.earlyMin, r.hasPermission ? r.permType : '',
-            r.hasPermission ? minsToHHMM(m.permMin) : '', minsToHHMM(m.effectiveTotalMin),
-            minsToHHMM(m.actualWorkMin), r.schoolIn || '', r.notes || '',
-          ]);
+          csv += [
+            r.serial,
+            `"${(r.name || '').replace(/"/g, '""')}"`,
+            `"${r.id || ''}"`,
+            `"${r.status === 'present' ? 'حاضر' : (r.leaveLabel || 'غياب')}"`,
+            r.checkIn || '',
+            m.lateMin ? minsToHHMM(m.lateMin) : '00:00',
+            m.lateMin,
+            r.checkOut || '',
+            m.earlyMin ? minsToHHMM(m.earlyMin) : '00:00',
+            m.earlyMin,
+            `"${r.hasPermission ? (r.permType || '') : ''}"`,
+            m.permMin,
+            m.effectiveTotalMin,
+            m.actualWorkMin,
+            `"${(r.notes || '').replace(/"/g, '""')}"`,
+          ].join(',') + '\n';
         }
+        fname = `تقرير_حضوري_${day.dayKey}.csv`;
       } else {
-        filename = `huduri_cumulative_${Object.keys(state.days).length}days.csv`;
-        rows.push(['#', 'اسم المعلم', 'رقم الهوية', 'أيام الحضور', 'أيام الغياب', 'أيام الإجازة', 'مجموع التأخر', 'مجموع الانصراف المبكر', 'الاستئذانات', 'المجموع الكلي (س:د)', 'المجموع (دقائق)', 'أيام الحسم']);
-        Object.values(buildCumulativeMap()).forEach((it, i) => {
-          rows.push([
-            i + 1, it.name, it.id, it.presentDays, it.absentDays, it.leaveDays,
-            minsToHHMM(it.totalLateMin), minsToHHMM(it.totalEarlyMin), `${it.permDays} (${minsToHHMM(it.totalPermMin)})`,
-            minsToHHMM(it.totalEffectiveMin), it.totalEffectiveMin,
-            Math.floor(it.totalEffectiveMin / state.settings.deductThresholdMins),
-          ]);
+        const list = Object.values(buildCumulativeMap());
+        csv += 'م,اسم المعلم,رقم الهوية,أيام الحضور,أيام الغياب,أيام الإجازة,إجمالي التأخر (HH:MM),إجمالي التأخر (د),إجمالي المبكر (HH:MM),إجمالي المبكر (د),مرات الاستئذان,دقائق الاستئذان,المجموع الكلي (HH:MM),المجموع الكلي (د)\n';
+        list.forEach((it, i) => {
+          csv += [
+            i + 1,
+            `"${(it.name || '').replace(/"/g, '""')}"`,
+            `"${it.id || ''}"`,
+            it.presentDays,
+            it.absentDays,
+            it.leaveDays,
+            minsToHHMM(it.totalLateMin),
+            it.totalLateMin,
+            minsToHHMM(it.totalEarlyMin),
+            it.totalEarlyMin,
+            it.permDays,
+            it.totalPermMin,
+            minsToHHMM(it.totalEffectiveMin),
+            it.totalEffectiveMin,
+          ].join(',') + '\n';
         });
+        fname = `التقرير_التراكمي_حضوري.csv`;
       }
 
-      // إضافة BOM لفتح اللغة العربية بشكل صحيح في Microsoft Excel
-      const csv = '\uFEFF' + rows.map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
-      downloadBlob(csv, filename, 'text/csv;charset=utf-8;');
+      downloadBlob(BOM + csv, fname, 'text/csv;charset=utf-8;');
       showToast('تم تصدير ملف Excel (CSV) بنجاح.', 'success');
     }
 
     function exportJSONBackup() {
       closeAllDropdowns();
-      const json = JSON.stringify(state, null, 2);
-      downloadBlob(json, `huduri_backup_${new Date().toISOString().slice(0, 10)}.json`, 'application/json');
-      showToast('تم تنزيل النسخة الاحتياطية JSON.', 'success');
+      const fname = `نسخة_احتياطية_حضوري_${new Date().toISOString().slice(0, 10)}.json`;
+      downloadBlob(JSON.stringify(state, null, 2), fname, 'application/json');
+      showToast('تم حفظ النسخة الاحتياطية (JSON).', 'success');
     }
 
     function importJSONBackup(event) {
-      closeAllDropdowns();
       const file = event.target.files?.[0];
       if (!file) return;
       const reader = new FileReader();
       reader.onload = (e) => {
         try {
           const parsed = JSON.parse(e.target.result);
-          if (!parsed || !parsed.days) throw new Error('صيغة الملف غير صالحة.');
-          state = { ...state, ...parsed, settings: { ...state.settings, ...(parsed.settings || {}) } };
+          if (!parsed || !parsed.days) throw new Error('صيغة الملف غير صحيحة.');
+          state = {
+            ...state,
+            ...parsed,
+            settings: { ...state.settings, ...(parsed.settings || {}) },
+          };
           saveState();
           renderAll();
           showToast('تمت استعادة النسخة الاحتياطية بنجاح!', 'success');
         } catch (err) {
-          showToast(`تعذر استعادة الملف: ${err.message}`, 'error');
+          showToast('تعذر استعادة النسخة: ' + err.message, 'error');
         }
       };
       reader.readAsText(file);
@@ -3890,43 +3948,27 @@
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(url), 500);
-    }
-
-    // نسخ إلى الحافظة باستخدام execCommand لضمان العمل داخل جميع المتصفحات والـ iframes
-    function copyText(text, toastMsg = 'تم النسخ!') {
-      try {
-        const ta = document.createElement('textarea');
-        ta.value = text;
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
-        ta.style.top = '-999px';
-        document.body.appendChild(ta);
-        ta.focus();
-        ta.select();
-        document.execCommand('copy');
-        document.body.removeChild(ta);
-        showToast(toastMsg, 'success');
-      } catch (err) {
-        showToast('تعذر النسخ التلقائي.', 'error');
-      }
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 
     // =========================================================================
-    // 14. أدوات النوافذ والقوائم والإشعارات والسحب والإفلات
+    // 14. مساعدات النوافذ والقوائم المنسدلة والإشعارات والسحب والإفلات
     // =========================================================================
     function openModal(id) {
-      const el = document.getElementById(id);
-      if (!el) return;
-      el.classList.remove('hidden');
-      el.classList.add('flex');
+      const m = document.getElementById(id);
+      if (!m) return;
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+      document.body.style.overflow = 'hidden';
     }
 
     function closeModal(id) {
-      const el = document.getElementById(id);
-      if (!el) return;
-      el.classList.add('hidden');
-      el.classList.remove('flex');
+      const m = document.getElementById(id);
+      if (!m) return;
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+      const anyOpen = document.querySelector('.fixed.z-50.flex, .fixed.z-\\[60\\].flex');
+      if (!anyOpen) document.body.style.overflow = '';
     }
 
     function showConfirm(title, message, onConfirm) {
@@ -3935,77 +3977,75 @@
       const btn = document.getElementById('confirmActionBtn');
       btn.onclick = () => {
         closeModal('confirmModal');
-        if (onConfirm) onConfirm();
+        if (typeof onConfirm === 'function') onConfirm();
       };
       openModal('confirmModal');
     }
 
-    function toggleDropdown(menuId) {
-      const target = document.getElementById(menuId);
-      const isHidden = target.classList.contains('hidden');
+    function toggleDropdown(id) {
+      const menu = document.getElementById(id);
+      const wasHidden = menu.classList.contains('hidden');
       closeAllDropdowns();
-      if (isHidden) target.classList.remove('hidden');
+      if (wasHidden) menu.classList.remove('hidden');
     }
 
     function closeAllDropdowns() {
-      document.querySelectorAll('.dropdown-menu').forEach((m) => m.classList.add('hidden'));
+      document.querySelectorAll('.dropdown-menu').forEach((el) => el.classList.add('hidden'));
     }
 
     function showToast(msg, type = 'info') {
       const box = document.getElementById('toastContainer');
       const colors = {
-        success: 'bg-emerald-800 text-white border-emerald-600',
-        error: 'bg-rose-700 text-white border-rose-500',
-        warning: 'bg-amber-500 text-slate-900 border-amber-300',
-        info: 'bg-slate-800 text-white border-slate-600',
+        success: 'bg-emerald-700 text-white',
+        error: 'bg-rose-700 text-white',
+        warning: 'bg-amber-500 text-slate-950',
+        info: 'bg-slate-800 text-white',
       };
       const el = document.createElement('div');
-      el.className = `pointer-events-auto rounded-2xl border px-4 py-2.5 text-xs font-bold shadow-xl animate-toast ${colors[type] || colors.info}`;
+      el.className = `pointer-events-auto animate-toast rounded-2xl px-4 py-2.5 text-xs font-bold shadow-xl ${colors[type] || colors.info}`;
       el.textContent = msg;
       box.appendChild(el);
       setTimeout(() => {
-        el.style.transition = 'opacity 0.25s ease';
         el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
         setTimeout(() => el.remove(), 260);
-      }, 3200);
+      }, 3400);
     }
 
-    // إغلاق القوائم عند النقر خارجها
+    // إغلاق القوائم عند الضغط خارجها أو زر ESC
     document.addEventListener('click', (e) => {
       if (!e.target.closest('.dropdown-wrap')) closeAllDropdowns();
     });
-
-    // إغلاق النوافذ عند الضغط على Escape
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
-        ['uploadModal', 'editModal', 'detailModal', 'settingsModal', 'addTeacherModal', 'confirmModal'].forEach(closeModal);
         closeAllDropdowns();
+        ['uploadModal', 'editModal', 'detailModal', 'settingsModal', 'addTeacherModal', 'confirmModal'].forEach(closeModal);
       }
     });
 
-    // دعم السحب والإفلات في أي مكان على الشاشة لرفع ملفات حضوري PDF فوراً
+    // دعم السحب والإفلات المباشر لملفات PDF في أي مكان بالصفحة
     let dragCounter = 0;
+    const dragOverlay = document.getElementById('dragOverlay');
     window.addEventListener('dragenter', (e) => {
-      e.preventDefault();
-      dragCounter++;
-      document.getElementById('dragOverlay').classList.remove('hidden');
-      document.getElementById('dragOverlay').classList.add('flex');
-    });
-    window.addEventListener('dragover', (e) => e.preventDefault());
-    window.addEventListener('dragleave', (e) => {
-      e.preventDefault();
-      dragCounter--;
-      if (dragCounter <= 0) {
-        dragCounter = 0;
-        document.getElementById('dragOverlay').classList.add('hidden');
-        document.getElementById('dragOverlay').classList.remove('flex');
+      if (e.dataTransfer && Array.from(e.dataTransfer.types).includes('Files')) {
+        dragCounter++;
+        dragOverlay.classList.remove('hidden');
+        dragOverlay.classList.add('flex');
       }
     });
+    window.addEventListener('dragleave', () => {
+      dragCounter = Math.max(0, dragCounter - 1);
+      if (dragCounter === 0) {
+        dragOverlay.classList.add('hidden');
+        dragOverlay.classList.remove('flex');
+      }
+    });
+    window.addEventListener('dragover', (e) => e.preventDefault());
     window.addEventListener('drop', async (e) => {
       e.preventDefault();
       dragCounter = 0;
-      document.getElementById('dragOverlay').classList.add('hidden');
-      document.getElementById('dragOverlay').classList.remove('flex');
+      dragOverlay.classList.add('hidden');
+      dragOverlay.classList.remove('flex');
       const files = Array.from(e.dataTransfer?.files || []);
       if (files.length > 0) {
         openUploadModal('pdf');
@@ -4013,11 +4053,11 @@
       }
     });
 
-    // تشغيل التطبيق عند تحميل الصفحة
-    window.addEventListener('load', () => {
-      loadState();
-      if (!openTeacherSharedView()) renderAll();
-    });
+    // تشغيل التطبيق عند التحميل
+    loadState();
+    if (!openTeacherSharedView()) {
+      renderAll();
+    }
   </script>
 </body>
 </html>
