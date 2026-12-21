@@ -1801,12 +1801,13 @@
 
       for (const it of bandItems) {
         // رقم الهوية مرساة مؤكدة حتى لو اندمج مع عنصر آخر.
-        if (it.str.includes(anchor.id) && Math.abs(it.xCenter - anchor.x) < 55) {
-          const rest = it.str.replace(anchor.id, '').trim();
-          if (rest) {
-            const k = usable.filter(([key]) => key !== 'id')
-              .sort((a,b) => Math.abs(it.xCenter-a[1])-Math.abs(it.xCenter-b[1]))[0]?.[0];
-            if (k) cells[k].push({...it, str:rest});
+        if (it.str.includes(anchor.id) && Math.abs(it.xCenter - anchor.x) < 70) {
+          // في هذا التقرير قد يدمج PDF.js وقت الحضور ورقم الهوية في عنصر نصي واحد.
+          // لا نرسل بقية العنصر إلى أقرب عمود (لأن ذلك قد يحوله إلى اسم أو وقت آخر).
+          // نستخرج الوقت صراحةً كحضور فقط، ونترك رقم الهوية للمرساة.
+          const timeMatches = it.str.match(/\b\d{1,2}:\d{2}\b/g) || [];
+          if (timeMatches.length) {
+            cells.checkIn.push({...it, str:timeMatches[0]});
           }
           continue;
         }
@@ -1835,7 +1836,7 @@
       // بعض نسخ PDF تقطع الاسم إلى مقاطع متجاورة؛ نجمع المقاطع داخل عمود الاسم فقط.
       name = name.replace(/([\u0600-\u06FF])\s+(?=[\u0600-\u06FF])/g, '$1 ')
         .replace(/\s+/g,' ').trim();
-      name = name.replace(/\b\d{1,3}\b/g,'').trim();
+      name = name.replace(/\b\d{1,3}\b/g,'').replace(/[0-9٠-٩]{5,}/g,'').trim();
 
       const checkIn = getTime('checkIn');
       const checkOut = getTime('checkOut');
@@ -1857,7 +1858,8 @@
         serial, id: anchor.id, name, status, checkIn, checkOut,
         pdfLate: timeToMins(lateRaw) ?? 0,
         pdfEarly: timeToMins(earlyRaw) ?? 0,
-        schoolIn, schoolOut, leaveLabel
+        schoolIn, schoolOut, leaveLabel,
+        parseWarning: (!name || /[0-9٠-٩]{5,}/.test(name)) ? 'تعذر التحقق من الاسم في هذا الصف؛ راجع صورة التقرير قبل الاعتماد.' : ''
       };
     }
 
