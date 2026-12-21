@@ -1527,6 +1527,7 @@
       let sourcePageImages = [];
       let allRecords = [];
       let detectedSchoolCounts = {};
+      let sharedColumnAnchors = {};
 
       for (let p = 1; p <= numPages; p++) {
         if (onProgress) onProgress(p, numPages, `جارٍ قراءة الصفحة ${p} من ${numPages}...`);
@@ -1584,7 +1585,7 @@
         }
 
         // استخراج صفوف الجدول لهذه الصفحة باستخدام الإحداثيات الحقيقية
-        const pageRows = extractTableRowsFromPageItems(items, p);
+        const pageRows = extractTableRowsFromPageItems(items, p, sharedColumnAnchors);
         for (const row of pageRows) {
           allRecords.push(row);
           if (row.schoolIn) detectedSchoolCounts[row.schoolIn] = (detectedSchoolCounts[row.schoolIn] || 0) + 1;
@@ -1677,7 +1678,7 @@
     }
 
     // استخراج الصفوف من صفحة واحدة باستخدام مرساة رقم الهوية (10 أرقام) ونطاقات X الهندسية
-    function extractTableRowsFromPageItems(items, pageNum) {
+    function extractTableRowsFromPageItems(items, pageNum, sharedColumnAnchors = {}) {
       const lines = groupItemsIntoLines(items);
 
       // 1) إيجاد سطر ترويسة الجدول (يحتوي الاسم / الهوية / حضور)
@@ -1699,7 +1700,9 @@
       });
 
       // 2) تحديد الإحداثيات الأفقية (X) لمحاور الأعمدة الرئيسية انطلاقاً من الترويسة إن وجدت
-      const colAnchors = detectColumnCentersFromHeader(headerLine);
+      const detectedAnchors = detectColumnCentersFromHeader(headerLine);
+      if (Object.keys(detectedAnchors).length) Object.assign(sharedColumnAnchors, detectedAnchors);
+      const colAnchors = { ...sharedColumnAnchors };
 
       // 3) العثور على جميع مراسي أرقام الهوية السعودية (10 أرقام تبدأ بـ 1 أو 2)
       let idAnchors = [];
@@ -1770,23 +1773,80 @@
 
     // اكتشاف مواقع رؤوس الأعمدة في الترويسة (إن وجدت واضحة)
     function detectColumnCentersFromHeader(headerLine) {
-      if (!headerLine) return {};
+      if (!headerLine || !Array.isArray(headerLine.items)) return {};
       const map = {};
-      for (const it of headerLine.items) {
-        // بعض ملفات حضوري تُخرج ألفاً زائدة في رؤوس الأعمدة مثل (االسم)
-        // أو (مدرسة االنصراف)، لذلك نوحّد صور الألف قبل المطابقة.
-        const raw = String(it.str || '').trim();
-        const h = raw.replace(/[إأآ]/g, 'ا').replace(/ا{2,}/g, 'ا');
-        if (h === 'م' || h === 'م.') map.serial = it.xCenter;
-        if (h.includes('الاسم')) map.name = it.xCenter;
-        if (h.includes('الهوية')) map.id = it.xCenter;
-        if (h.includes('مبكر')) map.early = it.xCenter;
-        else if (h.includes('تأخر') || h.includes('تاخر')) map.late = it.xCenter;
-        else if (h.includes('مدرسة') && h.includes('حضور')) map.schoolIn = it.xCenter;
-        else if (h.includes('مدرسة') && h.includes('انصراف')) map.schoolOut = it.xCenter;
-        else if (h.includes('حضور')) map.checkIn = it.xCenter;
-        else if (h.includes('انصراف')) map.checkOut = it.xCenter;
-        else if (h.includes('اجازات') || h.includes('استئذان')) map.leave = it.xCenter;
+      const norm = (value) => String(value || '').trim()
+        .replace(/[إأآ]/g, 'ا')
+        .replace(/ا{2,}/g, 'ا')
+        .replace(/\s+/g, ' ');
+
+      // عناوين حضوري كثيراً ما تصل من PDF.js ككلمات مستقلة؛ نعيد جمع الكلمات
+      // المتجاورة هندسياً قبل تحديد العمود، مع الاحتفاظ بمركز كل كلمة منفردة.
+      const ordered = [...headerLine.items].sort((a, b) => b.xCenter - a.xCenter);
+      const clusters = [];
+      for (const item of ordered) {
+        const left = Math.min(item.x, item.xRight);
+        const right = Math.max(item.x, item.xRight);
+        const last = clusters[clusters.length - 1];
+        if (last && last.items.length) {
+          const lastLeft = Math.min(...last.items.map(x => Math.min(x.x, x.xRight)));
+          const gap = lastLeft - right;
+          if (gap <= 18 && gap >= -8) {
+            last.items.push(item);
+            continue;
+          }
+        }
+        clusters.push({ items: [item] });
+      }
+
+      for (const cluster of clusters) {
+        const phrase = cluster.items.map(x => norm(x.str)).join(' ');
+        const center = cluster.items.reduce((s, x) => s + x.xCenter, 0) / cluster.items.length;
+        const tokenCenter = (pattern) => {
+          const found = cluster.items.find(x => pattern.test(norm(x.str)));
+          return found ? found.xCenter : center;
+        };
+
+        if (/^(م|م\.)$/.test(phrase)) map.serial = center;
+        if (/(?:الاسم|االسم|السم)/.test(phrase)) map.name = center;
+        if (phrase.includes('الهوية')) map.id = tokenCenter(/الهوية/);
+
+        // عمودا المدرسة عنوانهما مركب من كلمتين، ولا يجوز تفسير كلمة
+        // "الحضور/الانصراف" داخلهما على أنها عمود وقت.
+        if (phrase.includes('مدرسة') && phrase.includes('حضور')) {
+          map.schoolIn = center;
+          continue;
+        }
+        if (phrase.includes('مدرسة') && /(?:انصراف|النصراف)/.test(phrase)) {
+          map.schoolOut = center;
+          continue;
+        }
+
+        // عمود الوقت يحمل عنوانين متجاورين: حضور + تأخر، وانصراف + مبكر.
+        if (phrase.includes('حضور') && phrase.includes('تاخر')) {
+          map.checkIn = tokenCenter(/حضور/);
+          map.late = tokenCenter(/تاخر/);
+          continue;
+        }
+        if (phrase.includes('انصراف') && phrase.includes('مبكر')) {
+          map.checkOut = tokenCenter(/انصراف/);
+          map.early = tokenCenter(/مبكر/);
+          continue;
+        }
+
+        if (phrase.includes('مبكر')) map.early = center;
+        if (phrase.includes('تاخر')) map.late = center;
+        if (/(?:اجازات|الاجازات|االاجازات|استئذان|الاستئذان|االاستئذان)/.test(phrase)) map.leave = center;
+      }
+
+      // دعم نسخ PDF التي تضع كل عنوان في عنصر منفصل تماماً.
+      if (!Number.isFinite(map.checkIn)) {
+        const x = ordered.find(i => /حضور/.test(norm(i.str)) && i.xCenter > (map.id || 0) - 100 && i.xCenter > 540);
+        if (x) map.checkIn = x.xCenter;
+      }
+      if (!Number.isFinite(map.checkOut)) {
+        const x = ordered.find(i => /انصراف/.test(norm(i.str)) && i.xCenter > 300 && i.xCenter < 430);
+        if (x) map.checkOut = x.xCenter;
       }
       return map;
     }
@@ -1815,6 +1875,37 @@
           continue;
         }
         if (!usable.length) continue;
+
+        // أسماء المدارس طويلة وتمتد أحياناً خارج مركز العمود؛ لذلك نخصص لها
+        // نطاقاً أفقياً أوسع قليلاً كي لا تنتقل كلماتها إلى أعمدة الأوقات المجاورة.
+        const x = it.xCenter;
+        // عمود الاسم ملاصق لعمود التسلسل؛ بعض الكلمات الأولى تقع أقرب هندسياً
+        // إلى رقم التسلسل، لذا نعتمد حدود العمود لا أقرب مركز فقط.
+        if (Number.isFinite(centers.name) && Number.isFinite(centers.serial) && Number.isFinite(centers.id)) {
+          const nameMin = (centers.name + centers.id) / 2 - 15;
+          const nameMax = (centers.name + centers.serial) / 2 + 15;
+          if (x >= nameMin && x <= nameMax) {
+            cells.name.push(it);
+            continue;
+          }
+        }
+        if (Number.isFinite(centers.schoolIn) && Number.isFinite(centers.checkIn) && Number.isFinite(centers.early)) {
+          const schoolInMin = (centers.schoolIn + centers.early) / 2 - 20;
+          const schoolInMax = (centers.schoolIn + centers.checkIn) / 2 + 20;
+          if (x >= schoolInMin && x <= schoolInMax) {
+            cells.schoolIn.push(it);
+            continue;
+          }
+        }
+        if (Number.isFinite(centers.schoolOut) && Number.isFinite(centers.leave) && Number.isFinite(centers.early)) {
+          const schoolOutMin = (centers.schoolOut + centers.leave) / 2 - 15;
+          const schoolOutMax = (centers.schoolOut + centers.early) / 2 + 25;
+          if (x >= schoolOutMin && x <= schoolOutMax) {
+            cells.schoolOut.push(it);
+            continue;
+          }
+        }
+
         const nearest = usable.reduce((best, cur) =>
           Math.abs(it.xCenter-cur[1]) < Math.abs(it.xCenter-best[1]) ? cur : best);
         cells[nearest[0]].push(it);
