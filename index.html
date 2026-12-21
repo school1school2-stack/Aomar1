@@ -1774,6 +1774,7 @@
       const map = {};
       for (const it of headerLine.items) {
         const s = it.str;
+        if (s === 'م' || s === 'م.') map.serial = it.xCenter;
         if (s.includes('الاسم')) map.name = it.xCenter;
         if (s.includes('الهوية')) map.id = it.xCenter;
         if (s.includes('مبكر')) map.early = it.xCenter;
@@ -1789,175 +1790,74 @@
 
     // تصنيف محتويات خلية/شريحة معلم واحد بدقة عالية بالاعتماد على ترتيب X من اليمين إلى اليسار
     function classifyRowBandItems(bandItems, anchor, medianIdX, colAnchors) {
-      // ترتيب عناصر الشريحة من الأعلى للأسفل ثم من اليمين لليسار
-      const rightSide = []; // يمين عمود الهوية (م + الاسم)
-      const leftSide = [];  // يسار عمود الهوية (الأوقات + المدارس + الاستئذانات/الغياب)
+      // التصنيف حسب مركز كل عمود في ترويسة التقرير، لا حسب يمين/يسار الهوية؛
+      // فهذا يمنع انتقال اسم المدرسة إلى الاسم أو اختلاط أوقات الحضور والانصراف.
+      const keys = ['serial','name','id','checkIn','late','schoolIn','checkOut','early','schoolOut','leave'];
+      const centers = {};
+      for (const k of keys) if (Number.isFinite(colAnchors[k])) centers[k] = colAnchors[k];
+      if (!Number.isFinite(centers.id)) centers.id = anchor.x;
+      const usable = Object.entries(centers).filter(([,x]) => Number.isFinite(x));
+      const cells = Object.fromEntries(keys.map(k => [k, []]));
 
       for (const it of bandItems) {
-        if (it.str.includes(anchor.id) && Math.abs(it.xCenter - anchor.x) < 40) {
-          // قد يكون جزء آخر ملاصقاً لرقم الهوية
-          const stripped = it.str.replace(anchor.id, '').trim();
-          if (!stripped) continue;
-          const clone = { ...it, str: stripped };
-          if (it.xCenter >= medianIdX + 18) rightSide.push(clone);
-          else leftSide.push(clone);
+        // رقم الهوية مرساة مؤكدة حتى لو اندمج مع عنصر آخر.
+        if (it.str.includes(anchor.id) && Math.abs(it.xCenter - anchor.x) < 55) {
+          const rest = it.str.replace(anchor.id, '').trim();
+          if (rest) {
+            const k = usable.filter(([key]) => key !== 'id')
+              .sort((a,b) => Math.abs(it.xCenter-a[1])-Math.abs(it.xCenter-b[1]))[0]?.[0];
+            if (k) cells[k].push({...it, str:rest});
+          }
           continue;
         }
-        if (it.xCenter >= medianIdX + 15) rightSide.push(it);
-        else leftSide.push(it);
+        if (!usable.length) continue;
+        const nearest = usable.reduce((best, cur) =>
+          Math.abs(it.xCenter-cur[1]) < Math.abs(it.xCenter-best[1]) ? cur : best);
+        cells[nearest[0]].push(it);
       }
 
-      // أ) استخراج الرقم التسلسلي والاسم من الجهة اليمنى
-      rightSide.sort((a, b) => b.x - a.x); // يمين -> يسار
+      const cellText = (key) => cells[key]
+        .sort((a,b) => Math.abs(b.y-a.y) > 3 ? b.y-a.y : b.x-a.x)
+        .map(i => i.str).join(' ').replace(/\s+/g,' ').trim();
+      const getTime = key => (cellText(key).match(/\b\d{1,2}:\d{2}\b/) || [])[0] || '';
+      const cleanCell = key => cellText(key).replace(/\b\d{1,3}\b/g,'').replace(/\s+/g,' ').trim();
+
       let serial = null;
-      const nameParts = [];
-      for (const it of rightSide) {
-        // استخراج أرقام السجل (1 إلى 999) في أقصى اليمين
-        const tokens = it.str.split(/\s+/);
-        for (const tk of tokens) {
-          if (/^\d{1,3}$/.test(tk) && serial === null && it.xCenter >= (colAnchors.name ? colAnchors.name : medianIdX + 40)) {
-            serial = parseInt(tk, 10);
-          } else if (/[ا-يA-Za-z]/.test(tk)) {
-            nameParts.push(tk);
-          } else if (/^\d{1,3}$/.test(tk) && serial === null) {
-            serial = parseInt(tk, 10);
-          }
-        }
+      const serialText = cellText('serial');
+      const serialMatch = serialText.match(/\b\d{1,3}\b/);
+      if (serialMatch) serial = Number(serialMatch[0]);
+      if (!serial) {
+        const allRight = bandItems.filter(i => i.xCenter > (centers.name ?? anchor.x) + 10);
+        for (const it of allRight) { const m = it.str.match(/\b\d{1,3}\b/); if (m) { serial=Number(m[0]); break; } }
       }
 
-      // إعادة دمج الاسم بترتيب سطر-بسطر من اليمين لليسار
-      const nameLines = groupItemsIntoLines(rightSide.filter((i) => /[ا-يA-Za-z]/.test(i.str)));
-      const rawName = nameLines.map((nl) => nl.text.replace(/\b\d{1,3}\b/g, '').trim()).filter(Boolean).join(' ') || nameParts.join(' ');
+      let name = cleanCell('name');
+      // بعض نسخ PDF تقطع الاسم إلى مقاطع متجاورة؛ نجمع المقاطع داخل عمود الاسم فقط.
+      name = name.replace(/([\u0600-\u06FF])\s+(?=[\u0600-\u06FF])/g, '$1 ')
+        .replace(/\s+/g,' ').trim();
+      name = name.replace(/\b\d{1,3}\b/g,'').trim();
 
-      // ب) استخراج كل النصوص الزمنية والمدارس والملاحظات من الجهة اليسرى (من اليمين لليسار)
-      leftSide.sort((a, b) => b.xCenter - a.xCenter);
-
-      const schoolItems = [];
-      const timeItems = [];
-      const noteItems = [];
-
-      const schoolRegex = /(ثانوية|متوسطة|ابتدائية|مدرسة|مجمع|روضة|مسارات|المروج|الأمير|الامير|عبد\s*المجيد|عبد\s*العزيز)/;
-
-      for (const it of leftSide) {
-        const s = it.str;
-        // استخراج الأوقات
-        const tMatches = s.match(/\b(\d{1,2}:\d{2})\b/g);
-        if (tMatches) {
-          const step = it.width / Math.max(1, tMatches.length);
-          tMatches.forEach((tm, idx) => {
-            timeItems.push({
-              time: tm,
-              xCenter: it.xRight - step * (idx + 0.5),
-            });
-          });
-          // إن كان هناك نص عربي غير الوقت بنفس العنصر، نستبقيه
-          const rem = s.replace(/\b\d{1,2}:\d{2}\b/g, '').replace(/[-–—]/g, '').trim();
-          if (rem && /[ا-ي]/.test(rem)) {
-            if (schoolRegex.test(rem)) schoolItems.push({ str: rem, xCenter: it.xCenter, y: it.y });
-            else noteItems.push({ str: rem, xCenter: it.xCenter, y: it.y });
-          }
-          continue;
-        }
-
-        if (/^[-–—]+$/.test(s)) continue;
-
-        if (schoolRegex.test(s)) {
-          schoolItems.push(it);
-        } else if (/[ا-ي]/.test(s)) {
-          // قد تكون كلمة متبقية من التفاف اسم المدرسة على سطرين
-          const nearSchool = schoolItems.some((sc) => Math.abs(sc.xCenter - it.xCenter) < 65 && Math.abs(sc.y - it.y) < 16);
-          if (nearSchool && !/(غياب|غائب|اجاز|إجاز|شخصي|طارئ|استئذان|مهمة|مرضي|اضطراري|طبي|تكليف|دورة)/.test(s)) {
-            schoolItems.push(it);
-          } else {
-            noteItems.push(it);
-          }
-        }
-      }
-
-      // تجميع عناقيد أسماء المدارس (مدرسة الحضور يميناً + مدرسة الانصراف يساراً)
-      const schoolClusters = clusterItemsByX(schoolItems, 55).sort((a, b) => b.xCenter - a.xCenter);
-      const schoolIn = schoolClusters[0] ? schoolClusters[0].items.sort((a, b) => b.y - a.y || b.x - a.x).map((i) => i.str).join(' ').replace(/\s+/g, ' ').trim() : '';
-      const schoolOut = schoolClusters[1] ? schoolClusters[1].items.sort((a, b) => b.y - a.y || b.x - a.x).map((i) => i.str).join(' ').replace(/\s+/g, ' ').trim() : '';
-
-      const leaveNoteRaw = noteItems
-        .sort((a, b) => b.xCenter - a.xCenter)
-        .map((i) => i.str)
-        .join(' ')
-        .replace(/\s+/g, ' ')
-        .trim();
-
-      // تصنيف حالة الغياب / الإجازة
+      const checkIn = getTime('checkIn');
+      const checkOut = getTime('checkOut');
+      const lateRaw = getTime('late');
+      const earlyRaw = getTime('early');
+      const schoolIn = cleanCell('schoolIn');
+      const schoolOut = cleanCell('schoolOut');
+      const leaveLabel = cleanCell('leave');
       let status = 'present';
-      let leaveLabel = leaveNoteRaw;
-      if (timeItems.length === 0) {
-        if (/غياب|غائب/.test(leaveNoteRaw)) status = 'absent';
-        else if (/مرضي/.test(leaveNoteRaw)) status = 'sick';
-        else if (/اضطرار/.test(leaveNoteRaw)) status = 'emergency_leave';
-        else if (/مهمة|تكليف|دورة|منتدب/.test(leaveNoteRaw)) status = 'mission';
-        else if (/اجاز|إجاز|سنوي|رسمي|وفاة|أبوة|ابوة/.test(leaveNoteRaw)) status = 'leave';
+      if (!checkIn && !checkOut) {
+        if (/غياب|غائب/.test(leaveLabel)) status = 'absent';
+        else if (/مرضي/.test(leaveLabel)) status = 'sick';
+        else if (/اضطرار/.test(leaveLabel)) status = 'emergency_leave';
+        else if (/مهمة|تكليف|دورة|منتدب/.test(leaveLabel)) status = 'mission';
+        else if (/اجاز|إجاز|سنوي|رسمي|وفاة|أبوة|ابوة/.test(leaveLabel)) status = 'leave';
         else status = 'absent';
       }
-
-      // توزيع الأوقات بين (حضور + تأخر) في المنطقة أ، و (انصراف + انصراف مبكر) في المنطقة ب
-      let checkIn = '';
-      let checkOut = '';
-      let pdfLate = 0;
-      let pdfEarly = 0;
-
-      // ترتيب الأوقات من اليمين إلى اليسار (الأكبر X أولاً)
-      timeItems.sort((a, b) => b.xCenter - a.xCenter);
-
-      if (schoolClusters.length >= 1 && timeItems.length > 0) {
-        const schoolInX = schoolClusters[0].xCenter;
-        const zoneA = timeItems.filter((t) => t.xCenter > schoolInX); // يمين مدرسة الحضور
-        const zoneB = timeItems.filter((t) => t.xCenter <= schoolInX); // يسار مدرسة الحضور
-
-        if (zoneA.length >= 1) checkIn = zoneA[0].time;
-        if (zoneA.length >= 2) pdfLate = timeToMins(zoneA[1].time) ?? 0;
-
-        if (zoneB.length >= 1) checkOut = zoneB[0].time;
-        if (zoneB.length >= 2) pdfEarly = timeToMins(zoneB[1].time) ?? 0;
-      } else if (timeItems.length > 0) {
-        // احتياطي في حال لم يُلتقط اسم المدرسة: تصنيف حسب مواقع الترويسة أو القيمة المنطقية
-        if (timeItems.length === 4) {
-          checkIn = timeItems[0].time;
-          pdfLate = timeToMins(timeItems[1].time) ?? 0;
-          checkOut = timeItems[2].time;
-          pdfEarly = timeToMins(timeItems[3].time) ?? 0;
-        } else if (timeItems.length === 3) {
-          checkIn = timeItems[0].time;
-          const m1 = timeToMins(timeItems[1].time) ?? 0;
-          if (m1 < 240) {
-            pdfLate = m1;
-            checkOut = timeItems[2].time;
-          } else {
-            checkOut = timeItems[1].time;
-            pdfEarly = timeToMins(timeItems[2].time) ?? 0;
-          }
-        } else if (timeItems.length === 2) {
-          checkIn = timeItems[0].time;
-          checkOut = timeItems[1].time;
-        } else {
-          checkIn = timeItems[0].time;
-        }
-      }
-
-      // تطبيع صيغة HH:MM لوقت الحضور
-      const cmIn = timeToMins(checkIn);
-      if (cmIn !== null) checkIn = minsToHHMM(cmIn);
-
       return {
-        serial,
-        id: anchor.id,
-        name: rawName,
-        status,
-        checkIn,
-        checkOut,
-        pdfLate,
-        pdfEarly,
-        schoolIn,
-        schoolOut,
-        leaveLabel,
+        serial, id: anchor.id, name, status, checkIn, checkOut,
+        pdfLate: timeToMins(lateRaw) ?? 0,
+        pdfEarly: timeToMins(earlyRaw) ?? 0,
+        schoolIn, schoolOut, leaveLabel
       };
     }
 
