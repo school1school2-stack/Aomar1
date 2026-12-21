@@ -1302,6 +1302,127 @@
         renderAll();
       }
     };
+
+    // =========================================================================
+    // 3. دوال مساعدة لتطبيع النصوص العربية والأرقام والأوقات
+    // =========================================================================
+    function updateLastSavedUI() {
+      const lbl = document.getElementById('lastSavedLabel');
+      if (!lbl || !state.lastSaved) return;
+      try {
+        const dt = new Date(state.lastSaved);
+        lbl.textContent = `آخر حفظ: ${dt.toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' })}`;
+      } catch (_) {}
+    }
+
+    function normalizeDigits(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+        .replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
+    }
+
+    function normalizeArabic(str) {
+      if (str === null || str === undefined) return '';
+      return normalizeDigits(str)
+        .replace(/[\u064B-\u065F\u0670\u0640]/g, '') // إزالة التشكيل والتطويل
+        .replace(/\u200E|\u200F|\u202A-\u202E/g, '') // إزالة محارف الاتجاه المخفية
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function timeToMins(t) {
+      if (!t || typeof t !== 'string') return null;
+      const m = normalizeDigits(t).trim().match(/^(\d{1,2}):(\d{2})/);
+      if (!m) return null;
+      const h = parseInt(m[1], 10);
+      const min = parseInt(m[2], 10);
+      if (isNaN(h) || isNaN(min) || h < 0 || h > 23 || min < 0 || min > 59) return null;
+      return h * 60 + min;
+    }
+
+    function minsToHHMM(mins) {
+      const m = Math.max(0, Math.round(Number(mins) || 0));
+      const h = Math.floor(m / 60);
+      const rem = m % 60;
+      return `${String(h).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+    }
+
+    function formatClock12(t) {
+      const m = timeToMins(t);
+      if (m === null) return '-';
+      let h = Math.floor(m / 60);
+      const rem = m % 60;
+      const suffix = h >= 12 ? 'م' : 'ص';
+      h = h % 12;
+      if (h === 0) h = 12;
+      return `${h}:${String(rem).padStart(2, '0')} ${suffix}`;
+    }
+
+    function normalizeCheckOut24(t) {
+      const m = timeToMins(t);
+      if (m === null) return '';
+      // إذا كان وقت الانصراف بين 1:00 و 5:59 نفترض أنه مساءً (13:00 - 17:59)
+      if (m >= 60 && m < 360) return minsToHHMM(m + 720);
+      return minsToHHMM(m);
+    }
+
+    function getTeacherIdentityKey(rec) {
+      const cleanId = normalizeDigits(rec?.id || '').replace(/\D/g, '');
+      if (cleanId) return `id_${cleanId}`;
+      return `name_${normalizeArabic(rec?.name || '').toLowerCase()}`;
+    }
+
+    function getOfficialShift(dayObj) {
+      return {
+        start: (dayObj && dayObj.shiftStart) || state.settings.shiftStart || '06:45',
+        end: (dayObj && dayObj.shiftEnd) || state.settings.shiftEnd || '13:15',
+      };
+    }
+
+    // =========================================================================
+    // 4. محرك الحساب الرياضي الدقيق لكل سجل معلم
+    // =========================================================================
+    function computeRecordMetrics(rec, dayObj) {
+      const shift = getOfficialShift(dayObj);
+      const shiftStartMin = timeToMins(shift.start) ?? 405;
+      const shiftEndMin = timeToMins(shift.end) ?? 795;
+      const grace = Math.max(0, Number(state.settings.graceMins) || 0);
+      const officialDuration = Math.max(0, shiftEndMin - shiftStartMin);
+
+      if (!rec || rec.status !== 'present') {
+        return {
+          isPresent: false,
+          lateMin: 0,
+          earlyMin: 0,
+          rawLateMin: 0,
+          rawEarlyMin: 0,
+          permMin: 0,
+          permEstimated: false,
+          permDisplayRange: '',
+          netLateMin: 0,
+          netEarlyMin: 0,
+          rawTotalMin: 0,
+          effectiveTotalMin: 0,
+          stayMin: 0,
+          actualWorkMin: 0,
+          disciplinePct: 0,
+          hasMismatch: false,
+          mismatchNote: '',
+          missingCheckOut: false,
+          shiftStartMin,
+          shiftEndMin,
+          officialDuration,
+        };
       }
 
       const inMin = timeToMins(rec.checkIn);
@@ -1931,8 +2052,20 @@
       const schoolIn = cleanCell('schoolIn');
       const schoolOut = cleanCell('schoolOut');
       let leaveLabel = cleanCell('leave');
-      // منع تسرب اسم المدرسة إلى عمود الإجازات والاستئذانات عند تقارب أعمدة PDF
-      if (/ثانوية|متوسطة|ابتدائية|مسارات|المروج|عبد\s*المجيد|الأمير|الامير/.test(leaveLabel)) {
+      // استخراج الاستئذان أو الإجازة صراحةً حتى لو اندمج مع اسم المدرسة في نفس الشريحة
+      const rowAllText = fixSpacedArabic(bandItems.map(i => i.str).join(' '));
+      if (/شخصي|طارئ|استئذان/.test(leaveLabel) || /شخصي|طارئ|استئذان/.test(rowAllText)) {
+        leaveLabel = 'شخصي - طارئ';
+      } else if (/مرضي/.test(leaveLabel)) {
+        leaveLabel = 'إجازة مرضية';
+      } else if (/اضطرار/.test(leaveLabel)) {
+        leaveLabel = 'إجازة اضطرارية';
+      } else if (/سنوي|اجاز|إجاز/.test(leaveLabel)) {
+        leaveLabel = 'اجازة سنوية';
+      } else if (/غياب|غائب/.test(leaveLabel)) {
+        leaveLabel = 'غياب';
+      } else if (/ثانوية|متوسطة|ابتدائية|مسارات|المروج|عبد\s*المجيد|الأمير|الامير/.test(leaveLabel)) {
+        // منع تسرب اسم المدرسة وحده إذا لم يكن هناك استئذان أو إجازة
         leaveLabel = '';
       }
       let status = 'present';
