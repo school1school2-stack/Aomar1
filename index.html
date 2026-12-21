@@ -3384,15 +3384,15 @@
         const r = h.rec;
         const m = h.metrics;
         return `
-          <tr class="text-[11px] border-t border-slate-100">
-            <td class="px-2.5 py-2 font-semibold text-slate-700">${escapeHtml(h.dayLabel)}</td>
-            <td class="px-2.5 py-2 text-center">${r.status === 'present' ? '<span class="rounded bg-emerald-50 text-emerald-700 px-1.5 py-0.5 font-bold">حاضر</span>' : `<span class="rounded bg-rose-50 text-rose-700 px-1.5 py-0.5 font-bold">${escapeHtml(r.leaveLabel || 'غياب')}</span>`}</td>
-            <td class="px-2.5 py-2 text-center tabular-nums">${r.checkIn || '-'}</td>
-            <td class="px-2.5 py-2 text-center tabular-nums">${r.checkOut || '-'}</td>
-            <td class="px-2.5 py-2 text-center tabular-nums font-bold text-amber-700">${m.lateMin ? minsToHHMM(m.lateMin) : '-'}</td>
-            <td class="px-2.5 py-2 text-center tabular-nums font-bold text-rose-700">${m.earlyMin ? minsToHHMM(m.earlyMin) : '-'}</td>
-            <td class="px-2.5 py-2 text-center text-purple-700 font-semibold">${r.hasPermission ? `${escapeHtml(r.permType)}${m.permMin ? ` (${minsToHHMM(m.permMin)})` : ''}` : '-'}</td>
-            <td class="px-2.5 py-2 text-center tabular-nums font-bold text-slate-800">${m.actualWorkMin ? minsToHHMM(m.actualWorkMin) : '-'}</td>
+          <tr class="text-[11px] border-t border-slate-100 hover:bg-slate-50/70">
+            <td class="px-2.5 py-2.5 font-semibold text-slate-700">${escapeHtml(h.dayLabel)}</td>
+            <td class="px-2 py-2.5 text-center">${r.status === 'present' ? '<span class="rounded bg-emerald-50 text-emerald-700 px-1.5 py-0.5 font-bold">حاضر</span>' : `<span class="rounded bg-rose-50 text-rose-700 px-1.5 py-0.5 font-bold">${escapeHtml(r.leaveLabel || 'غياب')}</span>`}</td>
+            <td class="px-2 py-2.5 text-center"><span class="tabular-nums font-medium text-emerald-800">${r.checkIn || '-'}</span></td>
+            <td class="px-2 py-2.5 text-center"><span class="tabular-nums font-medium text-slate-700">${r.checkOut || '-'}</span></td>
+            <td class="px-2 py-2.5 text-center"><span class="tabular-nums font-bold text-amber-700">${m.lateMin ? minsToHHMM(m.lateMin) : '-'}</span></td>
+            <td class="px-2 py-2.5 text-center"><span class="tabular-nums font-bold text-rose-700">${m.earlyMin ? minsToHHMM(m.earlyMin) : '-'}</span></td>
+            <td class="px-2 py-2.5 text-center text-purple-700 font-semibold">${r.hasPermission ? `${escapeHtml(r.permType)}${m.permMin ? ` <span class="tabular-nums">(${minsToHHMM(m.permMin)})</span>` : ''}` : '-'}</td>
+            <td class="px-2 py-2.5 text-center"><span class="tabular-nums font-bold text-slate-800">${m.actualWorkMin ? minsToHHMM(m.actualWorkMin) : '-'}</span></td>
           </tr>
         `;
       }).join('');
