@@ -3,19 +3,19 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>نظام حساب تأخر وانصراف المعلمين - حضوري</title>
+    <title>حاسبة تأخر وانصراف المعلمين - حضوري</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Font Awesome Icons -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <!-- Google Fonts: Tajawal & Cairo -->
-    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
-    <!-- PDF.js Library for direct PDF reading in browser -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- PDF.js Library -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <!-- Cairo Arabic Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
         body {
-            font-family: 'Tajawal', sans-serif;
-            background-color: #f4f7f6;
+            font-family: 'Cairo', sans-serif;
+            background-color: #f1f5f9;
         }
         /* Custom scrollbar */
         ::-webkit-scrollbar {
@@ -598,18 +598,24 @@
                     archive = cloudData;
                     try {
                         localStorage.setItem(STORAGE_KEY, JSON.stringify(archive));
-                    } catch (e) {}
+                    } catch (e) {
+                        console.error('Error caching cloud archive:', e);
+                    }
                 }
             }
 
-            const keys = Object.keys(archive);
-            if (keys.length === 0) {
+            // Ensure initial default day exists if archive is empty
+            if (Object.keys(archive).length === 0) {
                 archive[currentDayKey] = JSON.parse(JSON.stringify(initialTeachersData));
                 saveArchive();
-            } else {
+            } else if (!archive[currentDayKey]) {
+                const keys = Object.keys(archive);
                 currentDayKey = keys[keys.length - 1];
             }
-            teachers = archive[currentDayKey];
+
+            teachers = archive[currentDayKey] || [];
+            document.getElementById('reportDateDisplay').textContent = currentDayKey;
+            document.getElementById('printDateDisplay').textContent = `ثانوية الأمير عبد المجيد بن عبد العزيز - مسارات | ${currentDayKey}`;
             renderArchiveBar();
             renderTable();
         }
@@ -618,15 +624,14 @@
             try {
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(archive));
             } catch (e) {
-                console.error('Error saving archive:', e);
+                console.error('Error saving archive locally:', e);
             }
-            // Sync to Firebase Cloud automatically
             if (typeof window.saveArchiveToCloud === 'function') {
                 window.saveArchiveToCloud(archive);
             }
         }
 
-        // Render clickable buttons for each saved day
+        // Render dropdown list for each saved day
         function renderArchiveBar() {
             const container = document.getElementById('daysArchiveList');
             const btnCumulative = document.getElementById('btn-cumulative');
@@ -644,16 +649,45 @@
                 btnDelete.classList.remove('hidden');
             }
 
+            const wrapper = document.createElement('div');
+            wrapper.className = 'relative w-full sm:w-96';
+
+            const icon = document.createElement('i');
+            icon.className = 'fa-regular fa-calendar-days absolute right-3.5 top-1/2 -translate-y-1/2 text-teal-600 pointer-events-none';
+
+            const select = document.createElement('select');
+            select.id = 'daySelectDropdown';
+            select.className = 'w-full pr-10 pl-4 py-2.5 bg-slate-50 border border-teal-200 rounded-xl text-sm font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500 cursor-pointer transition';
+
             keys.forEach(dayKey => {
-                const btn = document.createElement('button');
-                const isActive = !isCumulativeMode && dayKey === currentDayKey;
-                btn.className = isActive
-                    ? 'px-3 py-1.5 rounded-xl text-xs font-bold bg-teal-600 text-white shadow-sm flex items-center gap-1.5 transition'
-                    : 'px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-teal-50 hover:text-teal-700 flex items-center gap-1.5 transition';
-                btn.innerHTML = `<i class="fa-regular fa-calendar"></i> ${dayKey}`;
-                btn.onclick = () => selectDay(dayKey);
-                container.appendChild(btn);
+                const option = document.createElement('option');
+                option.value = dayKey;
+                option.textContent = dayKey;
+                if (!isCumulativeMode && dayKey === currentDayKey) {
+                    option.selected = true;
+                }
+                select.appendChild(option);
             });
+
+            if (isCumulativeMode) {
+                const cumOpt = document.createElement('option');
+                cumOpt.value = '__cumulative__';
+                cumOpt.textContent = `📊 المجموع التراكمي لـ (${keys.length}) أيام`;
+                cumOpt.selected = true;
+                select.appendChild(cumOpt);
+            }
+
+            select.onchange = (e) => {
+                if (e.target.value === '__cumulative__') {
+                    showCumulativeView();
+                } else {
+                    selectDay(e.target.value);
+                }
+            };
+
+            wrapper.appendChild(icon);
+            wrapper.appendChild(select);
+            container.appendChild(wrapper);
         }
 
         function selectDay(dayKey) {
