@@ -18,6 +18,12 @@
             background-color: #f1f5f9;
         }
 
+        /* بوابة المعلم: إظهار شاشة الدخول ثم التقرير الفردي فقط */
+        body.teacher-view > *:not(#teacherPortalOverlay):not(#teacherReportModal) { display:none !important; }
+        body.teacher-view #trShareBtn,
+        body.teacher-view button[onclick="closeTeacherReportModal()"] { display:none !important; }
+        body.teacher-view #teacherReportModal { z-index: 80 !important; }
+
         /* تنسيق مريح للجدول: صفوف متناوبة وألوان هادئة تميز الأعمدة */
         .teachers-data-table { border-collapse: separate; border-spacing: 0; }
         .teachers-data-table thead th { color:#263548 !important; font-weight:800; white-space:normal; line-height:1.55; border-left:1px solid rgba(100,116,139,.12); }
@@ -1327,30 +1333,17 @@
 
         function checkUrlRole() {
             const params = new URLSearchParams(window.location.search);
-            const view = params.get('view');
+            if (params.get('view') !== 'teacher') return;
+            document.body.classList.add('teacher-view');
+            const overlay = document.getElementById('teacherPortalOverlay');
+            overlay.classList.remove('hidden');
+            overlay.classList.add('flex');
             const idParam = params.get('id');
-            if (view === 'teacher') {
-                // Hide admin-only buttons immediately
-                document.querySelectorAll('header button, #btn-delete-day').forEach(btn => btn.classList.add('hidden'));
-                const overlay = document.getElementById('teacherPortalOverlay');
-
-                if (idParam && teachers.find(t => t.id === idParam)) {
-                    // Direct access: open teacher report immediately without PIN/login
-                    loggedInTeacherId = idParam;
-                    overlay.classList.add('hidden');
-                    overlay.classList.remove('flex');
-                    document.getElementById('searchInput').value = idParam;
-                    document.getElementById('searchInput').disabled = true;
-                    renderTable();
-                    openTeacherReportModal(idParam);
-                } else {
-                    // Show simple ID-only entry if no ID in URL
-                    overlay.classList.remove('hidden');
-                    overlay.classList.add('flex');
-                    if (idParam) {
-                        document.getElementById('teacherLoginIdInput').value = idParam;
-                    }
-                }
+            if (idParam) {
+                const idInput = document.getElementById('teacherLoginIdInput');
+                idInput.value = idParam;
+                idInput.readOnly = true;
+                idInput.classList.add('bg-slate-100');
             }
         }
 
@@ -1369,15 +1362,10 @@
             errEl.classList.add('hidden');
             loggedInTeacherId = enteredId;
 
-            // Hide login overlay and apply strict read-only view
+            // إغلاق واجهة النظام بالكامل وإظهار التقرير الفردي للمعلم فقط
+            document.body.classList.add('teacher-view');
             document.getElementById('teacherPortalOverlay').classList.add('hidden');
             document.getElementById('teacherPortalOverlay').classList.remove('flex');
-            document.getElementById('searchInput').value = enteredId;
-            document.getElementById('searchInput').disabled = true;
-
-            // Hide admin-only buttons in header & archive
-            document.querySelectorAll('header button, #btn-delete-day').forEach(btn => btn.classList.add('hidden'));
-            renderTable();
             openTeacherReportModal(enteredId);
             showToast(`مرحباً أ. ${found.name} (وضع القراءة فقط)`);
         }
@@ -1495,6 +1483,7 @@
         }
 
         function closeTeacherReportModal() {
+            if (document.body.classList.contains('teacher-view')) return;
             const modal = document.getElementById('teacherReportModal');
             modal.classList.add('hidden');
             modal.classList.remove('flex');
@@ -2127,7 +2116,7 @@
             // 1. Check URL role immediately so teacher NEVER sees admin page while cloud loads
             const params = new URLSearchParams(window.location.search);
             if (params.get('view') === 'teacher') {
-                document.querySelectorAll('header button, #btn-delete-day').forEach(btn => btn.classList.add('hidden'));
+                document.body.classList.add('teacher-view');
                 if (!params.get('id')) {
                     const overlay = document.getElementById('teacherPortalOverlay');
                     overlay.classList.remove('hidden');
