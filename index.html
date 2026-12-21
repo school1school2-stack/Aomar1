@@ -403,6 +403,8 @@
 
           <!-- شارة سريعة توضح الدقة والمطابقة مع PDF الأصلي -->
           <div id="verificationBanner" class="flex flex-wrap items-center gap-2 text-xs"></div>
+          <button id="viewSourcePdfBtn" onclick="showOriginalPdfPages()" class="hidden inline-flex items-center gap-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 px-3 py-2 text-xs font-bold text-sky-800 ring-1 ring-sky-200 transition cursor-pointer">🖼️ عرض صور التقرير الأصلي</button>
+          <button onclick="confirmDeleteCurrentDay()" class="inline-flex items-center gap-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 px-3 py-2 text-xs font-bold text-rose-700 ring-1 ring-rose-200 transition cursor-pointer">🗑️ حذف اليوم المرفوع</button>
 
           <!-- زر سريع لرفع يوم جديد بجانب التاريخ -->
           <button onclick="openUploadModal('pdf')" class="lg:mr-auto inline-flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-huduri-600 bg-huduri-50/60 hover:bg-huduri-100/80 px-3.5 py-2 text-xs font-bold text-huduri-800 transition cursor-pointer">
@@ -1522,6 +1524,7 @@
 
       let allPageItems = [];
       let page1TextLines = [];
+      let sourcePageImages = [];
       let allRecords = [];
       let detectedSchoolCounts = {};
 
@@ -1529,6 +1532,17 @@
         if (onProgress) onProgress(p, numPages, `جارٍ قراءة الصفحة ${p} من ${numPages}...`);
         const page = await pdf.getPage(p);
         const viewport = page.getViewport({ scale: 1 });
+        // نحفظ صورة مرئية أصلية لكل صفحة حتى لا يختل ترتيب العربية عند العرض.
+        const imageViewport = page.getViewport({ scale: 1.35 });
+        const imageCanvas = document.createElement('canvas');
+        imageCanvas.width = Math.ceil(imageViewport.width);
+        imageCanvas.height = Math.ceil(imageViewport.height);
+        const imageCtx = imageCanvas.getContext('2d', { alpha: false });
+        imageCtx.fillStyle = '#ffffff';
+        imageCtx.fillRect(0, 0, imageCanvas.width, imageCanvas.height);
+        await page.render({ canvasContext: imageCtx, viewport: imageViewport }).promise;
+        sourcePageImages.push(imageCanvas.toDataURL('image/jpeg', 0.76));
+        imageCanvas.width = 0; imageCanvas.height = 0;
         const content = await page.getTextContent();
 
         // تحويل كل عنصر نصي إلى إحداثيات موحدة
@@ -1632,6 +1646,7 @@
         label: headerMeta.label,
         schoolName: topSchool,
         sourceFile: file.name,
+        sourcePageImages,
         shiftStart: autoShift.shiftStart,
         shiftEnd: autoShift.shiftEnd,
         shiftAutoDetected: autoShift.detected,
@@ -2369,6 +2384,7 @@
           label: imp.label,
           schoolName: imp.schoolName,
           sourceFile: imp.sourceFile,
+          sourcePageImages: imp.sourcePageImages || [],
           isSample: false,
           shiftStart: imp.shiftStart,
           shiftEnd: imp.shiftEnd,
@@ -2415,6 +2431,8 @@
       document.getElementById('headerDateLabel').textContent = state.viewMode === 'cumulative'
         ? `المجموع التراكمي (${dayKeys.length} أيام)`
         : (day ? day.label : '-');
+      const sourceBtn = document.getElementById('viewSourcePdfBtn');
+      if (sourceBtn) sourceBtn.classList.toggle('hidden', !(day && Array.isArray(day.sourcePageImages) && day.sourcePageImages.length));
 
       document.getElementById('daysCountBadge').textContent = `${dayKeys.length} ${dayKeys.length === 1 ? 'يوم محفوظ' : (dayKeys.length === 2 ? 'يومان محفوظان' : 'أيام محفوظة')}`;
 
@@ -2472,6 +2490,23 @@
       document.getElementById('infoDeduct').textContent = `${minsToHHMM(state.settings.deductThresholdMins)} (${state.settings.deductThresholdMins} د)`;
 
       updateLastSavedUI();
+    }
+
+    function showOriginalPdfPages() {
+      const day = state.days[state.activeDayKey];
+      if (!day || !Array.isArray(day.sourcePageImages) || !day.sourcePageImages.length) {
+        showToast('لا توجد صور أصلية محفوظة لهذا اليوم. أعد رفع ملف PDF بعد التحديث.', 'warning');
+        return;
+      }
+      let modal = document.getElementById('originalPdfPagesModal');
+      if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'originalPdfPagesModal';
+        modal.className = 'fixed inset-0 z-[80] bg-slate-950/80 overflow-y-auto p-3 sm:p-6';
+        document.body.appendChild(modal);
+      }
+      modal.innerHTML = `<div class="max-w-5xl mx-auto rounded-2xl bg-white p-3 sm:p-5 shadow-2xl"><div class="flex items-center justify-between gap-3 mb-4"><div><h2 class="font-black text-slate-900">صور التقرير الأصلي</h2><p class="text-xs text-slate-500">${escapeHtml(day.label)} — ${day.sourcePageImages.length} صفحة</p></div><button onclick="document.getElementById('originalPdfPagesModal').classList.add('hidden')" class="rounded-lg bg-slate-100 px-3 py-2 text-sm font-bold">إغلاق ✕</button></div>${day.sourcePageImages.map((src,i)=>`<figure class="mb-4"><figcaption class="text-xs font-bold text-slate-600 mb-2">الصفحة ${i+1}</figcaption><img src="${src}" alt="صفحة ${i+1} من التقرير" class="w-full h-auto border border-slate-200 rounded-lg" /></figure>`).join('')}</div>`;
+      modal.classList.remove('hidden');
     }
 
     function calculateDayStats(dayObj) {
@@ -3537,16 +3572,13 @@
     function confirmDeleteCurrentDay() {
       const day = state.days[state.activeDayKey];
       if (!day) return;
-      if (Object.keys(state.days).length <= 1) {
-        showToast('لا يمكن حذف اليوم الوحيد في الأرشيف. ارفع يوماً آخر أولاً.', 'warning');
-        return;
-      }
       showConfirm(
         'حذف اليوم من الأرشيف',
         `سيتم حذف جميع بيانات يوم «${day.label}» نهائياً من الأرشيف المحلي.`,
         () => {
           delete state.days[state.activeDayKey];
-          state.activeDayKey = Object.keys(state.days).sort().reverse()[0];
+          state.activeDayKey = Object.keys(state.days).sort().reverse()[0] || '';
+          if (!state.activeDayKey) state.viewMode = 'daily';
           saveState();
           renderAll();
           showToast('تم حذف اليوم بنجاح.', 'success');
