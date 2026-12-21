@@ -166,6 +166,11 @@
       display: none;
     }
 
+    /* تناوب ألوان صفوف المعلمين لتسهيل القراءة */
+    #tableBody > tr:nth-child(odd) > td { background-color: #ffffff; }
+    #tableBody > tr:nth-child(even) > td { background-color: #f4f5f6; }
+    #tableBody > tr:hover > td { background-color: #edf4f1 !important; }
+
     /* شريط الجدول الزمني داخل بطاقة المعلم */
     .timeline-track {
       position: relative;
@@ -322,6 +327,9 @@
                 </button>
                 <button onclick="openSettingsModal()" class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-right text-xs font-semibold hover:bg-blue-50 hover:text-blue-800 transition">
                   <span>⚙️</span> إعدادات الدوام ودقة الحساب
+                </button>
+                <button onclick="restoreHiddenTeachers()" class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-right text-xs font-semibold hover:bg-amber-50 hover:text-amber-800 transition">
+                  <span>👁️</span> إظهار المعلمين المحجوبين
                 </button>
                 <button onclick="openUploadModal('paste')" class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-right text-xs font-semibold hover:bg-amber-50 hover:text-amber-800 transition">
                   <span>📄</span> لصق نص تقرير حضوري يدوياً
@@ -1105,6 +1113,7 @@
         defaultSchool: MAIN_SCHOOL_DEFAULT,
       },
       days: {},
+      hiddenTeacherKeys: [],
       activeDayKey: '2026-12-17',
       viewMode: 'daily', // 'daily' | 'cumulative'
       filter: 'all',
@@ -1125,6 +1134,7 @@
               ...state,
               ...parsed,
               settings: { ...state.settings, ...(parsed.settings || {}) },
+              hiddenTeacherKeys: Array.isArray(parsed.hiddenTeacherKeys) ? parsed.hiddenTeacherKeys : [],
             };
           }
         }
@@ -1248,12 +1258,25 @@
       return `NM:${normalizeArabic(rec.name || '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه')}`;
     }
 
+    // أوقات الدوام الرسمية بحسب أيام الأسبوع
+    function getOfficialShift(dayObj) {
+      const key = dayObj?.dayKey || state.activeDayKey || '';
+      const d = /^\d{4}-\d{2}-\d{2}$/.test(key)
+        ? new Date(`${key}T12:00:00Z`).getUTCDay()
+        : null;
+      const start = '06:45';
+      if (d === 0 || d === 1) return { start, end: '13:15' }; // الأحد والاثنين
+      if (d === 2 || d === 3 || d === 4) return { start, end: '12:25' }; // الثلاثاء والأربعاء والخميس
+      return { start: state.settings?.shiftStart || start, end: state.settings?.shiftEnd || '13:15' };
+    }
+
     // =========================================================================
     // 4. محرك الحساب الرياضي الدقيق لكل سجل معلم
     // =========================================================================
     function computeRecordMetrics(rec, dayObj) {
-      const shiftStartStr = (state.settings && state.settings.shiftStart) || (dayObj && dayObj.shiftStart) || '06:45';
-      const shiftEndStr = (state.settings && state.settings.shiftEnd) || (dayObj && dayObj.shiftEnd) || '13:15';
+      const officialShift = getOfficialShift(dayObj);
+      const shiftStartStr = officialShift.start;
+      const shiftEndStr = officialShift.end;
       const shiftStartMin = timeToMins(shiftStartStr) ?? 405;
       const shiftEndMin = timeToMins(shiftEndStr) ?? 795;
       const grace = Math.max(0, parseInt(state.settings.graceMins, 10) || 0);
@@ -2387,7 +2410,7 @@
       const day = state.days[state.activeDayKey];
 
       document.getElementById('shiftBadgeHeader').innerHTML =
-        `الدوام: <span class="tabular-nums">${state.settings.shiftStart} - ${state.settings.shiftEnd}</span>`;
+        `الدوام: <span class="tabular-nums">${getOfficialShift(state.days[state.activeDayKey]).start} - ${getOfficialShift(state.days[state.activeDayKey]).end}</span>`;
       document.getElementById('headerSchoolName').textContent = (day && day.schoolName) || state.settings.defaultSchool;
       document.getElementById('headerDateLabel').textContent = state.viewMode === 'cumulative'
         ? `المجموع التراكمي (${dayKeys.length} أيام)`
@@ -2443,7 +2466,7 @@
 
       // شريط معلومات الإعدادات أسفل البحث
       const modeLbl = state.settings.calcMode === 'auto' ? 'تلقائي دقيق' : 'اعتماد أرقام PDF';
-      document.getElementById('infoShiftMode').textContent = `${modeLbl} (${state.settings.shiftStart} - ${state.settings.shiftEnd})`;
+      document.getElementById('infoShiftMode').textContent = `${modeLbl} (${getOfficialShift(state.days[state.activeDayKey]).start} - ${getOfficialShift(state.days[state.activeDayKey]).end})`;
       document.getElementById('infoPermMode').textContent = state.settings.permMode === 'deduct' ? 'يُخصم من التأخر/الانصراف' : 'يُعرض مستقلاً عن التأخر/الانصراف';
       document.getElementById('infoGrace').textContent = `${state.settings.graceMins} دقيقة`;
       document.getElementById('infoDeduct').textContent = `${minsToHHMM(state.settings.deductThresholdMins)} (${state.settings.deductThresholdMins} د)`;
@@ -2596,7 +2619,8 @@
       `;
 
       // تجهيز الصفوف مع الحسابات
-      let list = (day.records || []).map((rec) => {
+      const hiddenKeys = new Set(state.hiddenTeacherKeys || []);
+      let list = (day.records || []).filter((rec) => !hiddenKeys.has(getTeacherIdentityKey(rec))).map((rec) => {
         const m = computeRecordMetrics(rec, day);
         const cum = cumMap[getTeacherIdentityKey(rec)] || {
           totalLateMin: 0, totalEarlyMin: 0, totalPermMin: 0, totalEffectiveMin: 0, permDays: 0,
@@ -2777,6 +2801,9 @@
             <!-- إجراءات -->
             <td class="px-2 py-3 text-center">
               <div class="inline-flex items-center justify-center gap-1">
+                <button onclick="shareTeacherPage('${escapeHtml(rec.id || '')}', '${escapeHtml(rec.name)}')" class="rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 p-1.5 transition cursor-pointer" title="نسخ رابط صفحة المعلم">
+                  <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 13a5 5 0 007.07 0l2-2a5 5 0 00-7.07-7.07l-1.14 1.14M14 11a5 5 0 00-7.07 0l-2 2A5 5 0 0012 20.07l1.14-1.14"/></svg>
+                </button>
                 <button onclick="openDetailModal('${escapeHtml(rec.rowId)}')" class="rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 p-1.5 transition cursor-pointer" title="بطاقة التفاصيل والخط الزمني">
                   <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                 </button>
@@ -2785,6 +2812,9 @@
                 </button>
                 <button onclick="quickToggleAbsent('${escapeHtml(rec.rowId)}')" class="rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 p-1.5 transition cursor-pointer" title="تبديل سريع: حاضر / غياب">
                   <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7a4 4 0 11-8 0 4 4 0 018 0zM9 14a6 6 0 00-6 6v1h12v-1a6 6 0 00-6-6zM21 12h-6"/></svg>
+                </button>
+                <button onclick="hideTeacher('${escapeHtml(getTeacherIdentityKey(rec))}', '${escapeHtml(rec.name)}')" class="rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 p-1.5 transition cursor-pointer" title="إخفاء هذا المعلم من قوائم المتابعة">
+                  <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8M9.9 5.2A10.9 10.9 0 0112 5c5 0 9 7 9 7a16.5 16.5 0 01-3.2 3.8M6.2 6.2C4.1 7.7 3 12 3 12s4 7 9 7c1.4 0 2.7-.4 3.8-1"/></svg>
                 </button>
                 <button onclick="confirmDeleteRow('${escapeHtml(rec.rowId)}')" class="rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 p-1.5 transition cursor-pointer" title="حذف من اليوم">
                   <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
@@ -2826,6 +2856,7 @@
               <div class="flex gap-1.5">
                 <button onclick="openDetailModal('${escapeHtml(rec.rowId)}')" class="rounded-lg bg-indigo-50 px-2.5 py-1 text-[11px] font-bold text-indigo-700">تفاصيل</button>
                 <button onclick="openEditModal('${escapeHtml(rec.rowId)}')" class="rounded-lg bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700">تعديل</button>
+                <button onclick="hideTeacher('${escapeHtml(getTeacherIdentityKey(rec))}', '${escapeHtml(rec.name)}')" class="rounded-lg bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-700">إخفاء</button>
               </div>
             </div>
           </div>
@@ -2850,7 +2881,9 @@
         </tr>
       `;
 
+      const hiddenKeys = new Set(state.hiddenTeacherKeys || []);
       let list = Object.values(cumMap).filter((item) => {
+        if (hiddenKeys.has(getTeacherIdentityKey(item))) return false;
         if (state.filter === 'late' && item.totalLateMin === 0) return false;
         if (state.filter === 'early' && item.totalEarlyMin === 0) return false;
         if (state.filter === 'permission' && item.permDays === 0) return false;
@@ -3118,6 +3151,36 @@
       showToast('تم حفظ تعديلات المعلم وإعادة الحساب بدقة.', 'success');
     }
 
+    function hideTeacher(identityKey, teacherName) {
+      if (!identityKey) return;
+      if (!Array.isArray(state.hiddenTeacherKeys)) state.hiddenTeacherKeys = [];
+      if (!state.hiddenTeacherKeys.includes(identityKey)) {
+        state.hiddenTeacherKeys.push(identityKey);
+        saveState();
+        renderAll();
+        showToast(`تم إخفاء بيانات المعلم ${teacherName || ''} من قوائم المتابعة.`, 'success');
+      }
+    }
+
+    function restoreHiddenTeachers() {
+      closeAllDropdowns();
+      const count = (state.hiddenTeacherKeys || []).length;
+      if (!count) {
+        showToast('لا يوجد معلمون محجوبون حالياً.', 'info');
+        return;
+      }
+      showConfirm(
+        'إظهار المعلمين المحجوبين',
+        `سيتم إظهار جميع المعلمين المحجوبين وعددهم ${count} في قوائم المتابعة اليومية والتراكمية. هل تريد المتابعة؟`,
+        () => {
+          state.hiddenTeacherKeys = [];
+          saveState();
+          renderAll();
+          showToast('تمت إعادة إظهار جميع المعلمين.', 'success');
+        }
+      );
+    }
+
     function quickToggleAbsent(rowId) {
       const rec = findRowById(rowId);
       if (!rec) return;
@@ -3133,8 +3196,8 @@
       } else {
         rec.status = 'present';
         rec.leaveLabel = '';
-        rec.checkIn = state.settings.shiftStart;
-        rec.checkOut = state.settings.shiftEnd;
+        rec.checkIn = getOfficialShift(state.days[state.activeDayKey]).start;
+        rec.checkOut = getOfficialShift(state.days[state.activeDayKey]).end;
         rec.manualOverride = true;
         showToast(`تم تسجيل «${rec.name}» حاضراً حسب وقت الدوام الرسمي.`, 'success');
       }
@@ -3161,6 +3224,44 @@
     // =========================================================================
     // 11. بطاقة المعلم التفصيلية + الخط الزمني البصري + السجل التراكمي
     // =========================================================================
+    // إنشاء رابط مباشر لبطاقة المعلم وفق الصيغة المطلوبة.
+    function shareTeacherPage(identityNumber, teacherName = '') {
+      const cleanId = normalizeDigits(identityNumber || '').replace(/\D/g, '');
+      if (!cleanId) {
+        showToast('لا يمكن إنشاء الرابط؛ لا يوجد رقم هوية مسجل لهذا المعلم.', 'warning');
+        return;
+      }
+      const link = `${location.origin}${location.pathname}?view=teacher&id=${encodeURIComponent(cleanId)}`;
+      copyText(link, `تم نسخ رابط صفحة ${teacherName || 'المعلم'}.`);
+    }
+
+    // عند فتح رابط المعلم: إظهار بطاقته فقط وإخفاء واجهة الإدارة.
+    function openTeacherSharedView() {
+      const params = new URLSearchParams(location.search);
+      if (params.get('view') !== 'teacher') return false;
+      const wantedId = normalizeDigits(params.get('id') || '').replace(/\D/g, '');
+      if (!wantedId) return true;
+      const found = Object.values(state.days || {}).flatMap(day => day.records || [])
+        .find(rec => normalizeDigits(rec.id || '').replace(/\D/g, '') === wantedId);
+      const shell = document.getElementById('appShell');
+      if (shell) shell.style.display = 'none';
+      if (!found) {
+        document.body.innerHTML = `<main dir="rtl" style="font-family:Tahoma,Arial;padding:35px 18px;text-align:center;color:#334155"><h2>تعذر العثور على بطاقة المعلم</h2><p>تأكد من حفظ بيانات المعلم في هذا المتصفح أولاً.</p></main>`;
+        return true;
+      }
+      openDetailByKey(getTeacherIdentityKey(found));
+      // إزالة أدوات الإغلاق والنسخ من واجهة المعلم؛ تبقى الطباعة اختيارية.
+      document.querySelectorAll('#detailModal button[onclick*="closeModal"], #detailCopyBtn').forEach(el => el.style.display = 'none');
+      const modal = document.getElementById('detailModal');
+      if (modal) {
+        modal.classList.remove('bg-slate-900/60','backdrop-blur-sm');
+        modal.classList.add('bg-slate-50');
+        modal.style.position = 'fixed';
+        modal.style.overflowY = 'auto';
+      }
+      return true;
+    }
+
     function openDetailModal(rowId) {
       const rec = findRowById(rowId);
       if (!rec) return;
@@ -3387,8 +3488,9 @@
       closeAllDropdowns();
       document.getElementById('addName').value = '';
       document.getElementById('addId').value = '';
-      document.getElementById('addCheckIn').value = state.settings.shiftStart;
-      document.getElementById('addCheckOut').value = state.settings.shiftEnd;
+      const shift = getOfficialShift(state.days[state.activeDayKey]);
+      document.getElementById('addCheckIn').value = shift.start;
+      document.getElementById('addCheckOut').value = shift.end;
       document.getElementById('addStatus').value = 'present';
       openModal('addTeacherModal');
     }
@@ -3856,7 +3958,7 @@
     // تشغيل التطبيق عند تحميل الصفحة
     window.addEventListener('load', () => {
       loadState();
-      renderAll();
+      if (!openTeacherSharedView()) renderAll();
     });
   </script>
 </body>
