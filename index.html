@@ -998,6 +998,124 @@
   <!-- ========================= حاوية الإشعارات السريعة (Toast) ========================= -->
   <div id="toastContainer" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[70] flex flex-col gap-2 pointer-events-none no-print"></div>
 
+  <!-- ========================= المزامنة السحابية الفورية (لرابط المعلم اللحظي) ========================= -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+    const hasCloudConfig = typeof __firebase_config !== 'undefined' && __firebase_config;
+    let cloudDb = null;
+    let cloudUser = null;
+    let syncTimer = null;
+
+    // دالة مساعدة لتقليص حجم الصور قبل المزامنة السحابية (لتجنب تجاوز حد حجم المستند 1MB)
+    function buildCloudSafePayload(rawState) {
+      const compactDays = {};
+      for (const [k, d] of Object.entries(rawState.days || {})) {
+        compactDays[k] = {
+          dayKey: d.dayKey,
+          label: d.label,
+          schoolName: d.schoolName,
+          sourceFile: d.sourceFile || '',
+          isSample: !!d.isSample,
+          shiftStart: d.shiftStart,
+          shiftEnd: d.shiftEnd,
+          pdfStats: d.pdfStats || null,
+          records: d.records || [],
+        };
+      }
+      return {
+        settings: rawState.settings,
+        days: compactDays,
+        hiddenTeacherKeys: rawState.hiddenTeacherKeys || [],
+        activeDayKey: rawState.activeDayKey,
+        updatedAt: new Date().toISOString(),
+      };
+    }
+
+    // تهيئة الاتصال السحابي والمصادقة
+    async function initCloudSync() {
+      if (!hasCloudConfig) {
+        window.cloudSyncReady = false;
+        return;
+      }
+      try {
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        cloudDb = getFirestore(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          const cred = await signInWithCustomToken(auth, __initial_auth_token);
+          cloudUser = cred.user;
+        } else {
+          const cred = await signInAnonymously(auth);
+          cloudUser = cred.user;
+        }
+        window.cloudSyncReady = true;
+
+        const docRef = doc(cloudDb, 'artifacts', appId, 'public', 'data', 'huduri_live_state', 'main');
+        const params = new URLSearchParams(window.location.search);
+        const isTeacherView = params.get('view') === 'teacher';
+
+        if (isTeacherView) {
+          // في صفحة المعلم: استماع لحظي لأي يوم جديد أو تعديل من المدير!
+          onSnapshot(
+            docRef,
+            (snap) => {
+              if (!snap.exists()) return;
+              const remote = snap.data();
+              if (remote && remote.days && typeof window.applyRemoteCloudState === 'function') {
+                window.applyRemoteCloudState(remote, true);
+              }
+            },
+            (err) => console.warn('Cloud listen error:', err)
+          );
+        } else {
+          // في لوحة المدير: تحميل أحدث نسخة من السحابة إن وجدت ثم تفعيل المزامنة
+          const snap = await getDoc(docRef);
+          if (snap.exists()) {
+            const remote = snap.data();
+            if (remote && remote.days && Object.keys(remote.days).length > 0 && typeof window.applyRemoteCloudState === 'function') {
+              const localCount = Object.keys(window.getHuduriState?.().days || {}).length;
+              const remoteCount = Object.keys(remote.days || {}).length;
+              if (remoteCount >= localCount) {
+                window.applyRemoteCloudState(remote, false);
+              }
+            }
+          }
+          // رفع الحالة الحالية للسحابة لضمان توفرها للمعلمين
+          window.pushStateToCloud?.();
+        }
+      } catch (err) {
+        console.warn('Cloud sync init skipped:', err);
+        window.cloudSyncReady = false;
+      }
+    }
+
+    // رفع التحديثات إلى السحابة مع مهلة بسيطة لتجميع التعديلات المتتالية
+    window.pushStateToCloud = function () {
+      if (!cloudDb || !cloudUser) return;
+      clearTimeout(syncTimer);
+      syncTimer = setTimeout(async () => {
+        try {
+          const current = window.getHuduriState?.();
+          if (!current) return;
+          const docRef = doc(cloudDb, 'artifacts', appId, 'public', 'data', 'huduri_live_state', 'main');
+          await setDoc(docRef, buildCloudSafePayload(current));
+          const lbl = document.getElementById('lastSavedLabel');
+          if (lbl) lbl.textContent = `مُزامن سحابياً • ${new Date().toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' })}`;
+        } catch (err) {
+          console.warn('Cloud push failed:', err);
+        }
+      }, 600);
+    };
+
+    initCloudSync();
+  </script>
+
   <!-- ========================================================================= -->
   <!--                          الشيفرة البرمجية للتطبيق                          -->
   <!-- ========================================================================= -->
@@ -1163,149 +1281,27 @@
         showToast('تعذر الحفظ المحلي (قد تكون الذاكرة ممتلئة). احفظ نسخة احتياطية JSON.', 'error');
       }
       updateLastSavedUI();
+      if (typeof window.pushStateToCloud === 'function') {
+        window.pushStateToCloud();
+      }
     }
 
-    function updateLastSavedUI() {
-      const el = document.getElementById('lastSavedLabel');
-      if (!el) return;
+    window.getHuduriState = () => state;
+    window.applyRemoteCloudState = (remote, isTeacherViewMode) => {
+      if (!remote || !remote.days) return;
+      state.days = remote.days;
+      if (remote.settings) state.settings = { ...state.settings, ...remote.settings };
+      if (Array.isArray(remote.hiddenTeacherKeys)) state.hiddenTeacherKeys = remote.hiddenTeacherKeys;
+      if (remote.activeDayKey && state.days[remote.activeDayKey]) state.activeDayKey = remote.activeDayKey;
       try {
-        const d = new Date(state.lastSaved);
-        el.textContent = `آخر حفظ: ${d.toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
-      } catch (_) {
-        el.textContent = '';
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (_) {}
+      if (isTeacherViewMode) {
+        openTeacherSharedView();
+      } else {
+        renderAll();
       }
-    }
-
-    // =========================================================================
-    // 3. أدوات تحويل الوقت والأرقام والنصوص العربية بدقة متناهية
-    // =========================================================================
-    function normalizeDigits(str) {
-      if (!str) return '';
-      return String(str)
-        .replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
-        .replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
-    }
-
-    function normalizeArabic(str) {
-      if (!str) return '';
-      return normalizeDigits(str)
-        .normalize('NFKC') // تحويل أشكال الحروف التقديمية إلى عربية قياسية
-        .replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\u0640\uFEFF]/g, '') // إزالة الرموز الخفية والتطويل
-        .replace(/ی/g, 'ي')
-        .replace(/ک/g, 'ك')
-        .replace(/\s+/g, ' ')
-        .trim();
-    }
-
-    // تحويل نص وقت HH:MM إلى دقائق منذ منتصف الليل (أعداد صحيحة بدون أخطاء كسور)
-    function timeToMins(t) {
-      if (!t || typeof t !== 'string') return null;
-      const clean = normalizeDigits(t).trim();
-      const m = clean.match(/^(\d{1,2}):(\d{2})$/);
-      if (!m) return null;
-      const hh = parseInt(m[1], 10);
-      const mm = parseInt(m[2], 10);
-      if (isNaN(hh) || isNaN(mm) || hh < 0 || hh > 23 || mm < 0 || mm > 59) return null;
-      return hh * 60 + mm;
-    }
-
-    // تحويل دقائق إلى نص HH:MM منسّق (مثلاً 06:07)
-    function minsToHHMM(mins, showZeroDash = false) {
-      if (mins === null || mins === undefined || isNaN(mins)) return '-';
-      const abs = Math.max(0, Math.round(mins));
-      if (abs === 0 && showZeroDash) return '-';
-      const hh = Math.floor(abs / 60);
-      const mm = abs % 60;
-      return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
-    }
-
-    // تنسيق وقت للعرض بنظام 12 ساعة واضح (مثلاً 06:45 ص أو 01:15 م)
-    function formatClock12(t) {
-      const m = timeToMins(t);
-      if (m === null) return '-';
-      let hh = Math.floor(m / 60);
-      const mm = m % 60;
-      const period = hh >= 12 ? 'م' : 'ص';
-      if (hh === 0) hh = 12;
-      else if (hh > 12) hh -= 12;
-      return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')} ${period}`;
-    }
-
-    // تطبيع وقت انصراف 12 ساعة إلى 24 ساعة (مثلاً 1:08 -> 13:08 و 2:22 -> 14:22)
-    function normalizeCheckOut24(rawTime) {
-      const m = timeToMins(rawTime);
-      if (m === null) return '';
-      const hh = Math.floor(m / 60);
-      const mm = m % 60;
-      // أوقات الانصراف المدرسية بين 1:00 و 5:59 تعني مساءً (13:00 - 17:59)
-      if (hh >= 1 && hh <= 5) {
-        return minsToHHMM((hh + 12) * 60 + mm);
-      }
-      return minsToHHMM(m);
-    }
-
-    function escapeHtml(str) {
-      return String(str || '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
-    }
-
-    // توحيد مفتاح المعلم لاحتساب التراكمي بدقة (الأولوية لرقم الهوية لمنع تداخل الأسماء المتشابهة مثل عبد العزيز العتيبي!)
-    function getTeacherIdentityKey(rec) {
-      const cleanId = normalizeDigits(rec.id || '').replace(/\D/g, '');
-      if (cleanId && cleanId.length >= 6) return `ID:${cleanId}`;
-      return `NM:${normalizeArabic(rec.name || '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه')}`;
-    }
-
-    // أوقات الدوام الرسمية بحسب أيام الأسبوع
-    function getOfficialShift(dayObj) {
-      const key = dayObj?.dayKey || state.activeDayKey || '';
-      const d = /^\d{4}-\d{2}-\d{2}$/.test(key)
-        ? new Date(`${key}T12:00:00Z`).getUTCDay()
-        : null;
-      const start = '06:45';
-      if (d === 0 || d === 1) return { start, end: '13:15' }; // الأحد والاثنين
-      if (d === 2 || d === 3 || d === 4) return { start, end: '12:25' }; // الثلاثاء والأربعاء والخميس
-      return { start: state.settings?.shiftStart || start, end: state.settings?.shiftEnd || '13:15' };
-    }
-
-    // =========================================================================
-    // 4. محرك الحساب الرياضي الدقيق لكل سجل معلم
-    // =========================================================================
-    function computeRecordMetrics(rec, dayObj) {
-      const officialShift = getOfficialShift(dayObj);
-      const shiftStartStr = officialShift.start;
-      const shiftEndStr = officialShift.end;
-      const shiftStartMin = timeToMins(shiftStartStr) ?? 405;
-      const shiftEndMin = timeToMins(shiftEndStr) ?? 795;
-      const grace = Math.max(0, parseInt(state.settings.graceMins, 10) || 0);
-      const officialDuration = Math.max(0, shiftEndMin - shiftStartMin);
-
-      if (rec.status !== 'present') {
-        return {
-          isPresent: false,
-          lateMin: 0,
-          earlyMin: 0,
-          permMin: 0,
-          permEstimated: false,
-          permDisplayRange: '',
-          netLateMin: 0,
-          netEarlyMin: 0,
-          rawTotalMin: 0,
-          effectiveTotalMin: 0,
-          stayMin: 0,
-          actualWorkMin: 0,
-          disciplinePct: 0,
-          hasMismatch: false,
-          mismatchNote: '',
-          missingCheckOut: false,
-          shiftStartMin,
-          shiftEndMin,
-          officialDuration,
-        };
+    };
       }
 
       const inMin = timeToMins(rec.checkIn);
