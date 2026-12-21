@@ -1773,17 +1773,20 @@
       if (!headerLine) return {};
       const map = {};
       for (const it of headerLine.items) {
-        const s = it.str;
-        if (s === 'م' || s === 'م.') map.serial = it.xCenter;
-        if (s.includes('الاسم')) map.name = it.xCenter;
-        if (s.includes('الهوية')) map.id = it.xCenter;
-        if (s.includes('مبكر')) map.early = it.xCenter;
-        else if (s.includes('تأخر') || s.includes('تاخر')) map.late = it.xCenter;
-        else if (s.includes('مدرسة الحضور')) map.schoolIn = it.xCenter;
-        else if (s.includes('مدرسة الانصراف') || s.includes('مدرسة الإنصراف')) map.schoolOut = it.xCenter;
-        else if (s.includes('حضور')) map.checkIn = it.xCenter;
-        else if (s.includes('انصراف') || s.includes('إنصراف')) map.checkOut = it.xCenter;
-        else if (s.includes('الإجازات') || s.includes('الاستئذان')) map.leave = it.xCenter;
+        // بعض ملفات حضوري تُخرج ألفاً زائدة في رؤوس الأعمدة مثل (االسم)
+        // أو (مدرسة االنصراف)، لذلك نوحّد صور الألف قبل المطابقة.
+        const raw = String(it.str || '').trim();
+        const h = raw.replace(/[إأآ]/g, 'ا').replace(/ا{2,}/g, 'ا');
+        if (h === 'م' || h === 'م.') map.serial = it.xCenter;
+        if (h.includes('الاسم')) map.name = it.xCenter;
+        if (h.includes('الهوية')) map.id = it.xCenter;
+        if (h.includes('مبكر')) map.early = it.xCenter;
+        else if (h.includes('تأخر') || h.includes('تاخر')) map.late = it.xCenter;
+        else if (h.includes('مدرسة') && h.includes('حضور')) map.schoolIn = it.xCenter;
+        else if (h.includes('مدرسة') && h.includes('انصراف')) map.schoolOut = it.xCenter;
+        else if (h.includes('حضور')) map.checkIn = it.xCenter;
+        else if (h.includes('انصراف')) map.checkOut = it.xCenter;
+        else if (h.includes('اجازات') || h.includes('استئذان')) map.leave = it.xCenter;
       }
       return map;
     }
@@ -1817,9 +1820,40 @@
         cells[nearest[0]].push(it);
       }
 
-      const cellText = (key) => cells[key]
-        .sort((a,b) => Math.abs(b.y-a.y) > 3 ? b.y-a.y : b.x-a.x)
-        .map(i => i.str).join(' ').replace(/\s+/g,' ').trim();
+      // إعادة تركيب النصوص التي يفصلها PDF.js إلى عناصر/حروف صغيرة.
+      // نعتمد على المسافة الهندسية بين العناصر حتى لا يظهر فراغ بين كل حرف.
+      const cellText = (key) => {
+        const ordered = [...cells[key]].sort((a,b) =>
+          Math.abs(b.y-a.y) > 3 ? b.y-a.y : b.xCenter-a.xCenter
+        );
+        const lines = [];
+        for (const item of ordered) {
+          let line = [...lines].reverse().find(l => Math.abs(l.y-item.y) <= 3);
+          if (!line) {
+            line = { y: item.y, items: [] };
+            lines.push(line);
+          }
+          line.items.push(item);
+        }
+        return lines.map(line => {
+          line.items.sort((a,b) => b.xCenter-a.xCenter);
+          let out = '';
+          let previous = null;
+          for (const item of line.items) {
+            const value = String(item.str || '').trim();
+            if (!value) continue;
+            if (previous) {
+              const prevLeft = Math.min(previous.x, previous.xRight);
+              const currRight = Math.max(item.x, item.xRight);
+              const horizontalGap = prevLeft - currRight;
+              out += horizontalGap > 2.8 ? ' ' : '';
+            }
+            out += value;
+            previous = item;
+          }
+          return out;
+        }).join(' ').replace(/\s+/g,' ').trim();
+      };
       const getTime = key => (cellText(key).match(/\b\d{1,2}:\d{2}\b/) || [])[0] || '';
       const cleanCell = key => cellText(key).replace(/\b\d{1,3}\b/g,'').replace(/\s+/g,' ').trim();
 
@@ -1833,9 +1867,8 @@
       }
 
       let name = cleanCell('name');
-      // بعض نسخ PDF تقطع الاسم إلى مقاطع متجاورة؛ نجمع المقاطع داخل عمود الاسم فقط.
-      name = name.replace(/([\u0600-\u06FF])\s+(?=[\u0600-\u06FF])/g, '$1 ')
-        .replace(/\s+/g,' ').trim();
+      // توحيد المسافات بعد إعادة تركيب عناصر النص بحسب مواقعها الهندسية.
+      name = name.replace(/\s+/g,' ').trim();
       name = name.replace(/\b\d{1,3}\b/g,'').replace(/[0-9٠-٩]{5,}/g,'').trim();
 
       const checkIn = getTime('checkIn');
