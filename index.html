@@ -74,6 +74,27 @@
                     <i class="fa-solid fa-plus-circle"></i>
                     إضافة معلم
                 </button>
+                <button onclick="openReportsHubModal()" class="bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2.5 rounded-xl font-bold text-sm shadow transition flex items-center gap-2">
+                    <i class="fa-solid fa-chart-pie"></i>
+                    التقارير المتنوعة
+                </button>
+                <button onclick="openAccountsModal()" class="bg-purple-600 hover:bg-purple-500 text-white px-4 py-2.5 rounded-xl font-bold text-sm shadow transition flex items-center gap-2">
+                    <i class="fa-solid fa-user-shield"></i>
+                    إدارة الحسابات
+                </button>
+                <button onclick="openExcludedModal()" class="bg-rose-600 hover:bg-rose-500 text-white px-4 py-2.5 rounded-xl font-bold text-sm shadow transition flex items-center gap-2" title="إدارة المعلمين المستثنين من الحساب والعرض">
+                    <i class="fa-solid fa-user-slash"></i>
+                    المستثنين (<span id="excludedCountBadge">0</span>)
+                </button>
+                <button onclick="downloadBackup()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2.5 rounded-xl font-bold text-sm shadow transition flex items-center gap-2" title="تنزيل نسخة احتياطية كاملة">
+                    <i class="fa-solid fa-download"></i>
+                    نسخة احتياطية
+                </button>
+                <input type="file" id="restoreBackupInput" accept=".json,application/json" class="hidden" onchange="restoreBackup(event)">
+                <button onclick="document.getElementById('restoreBackupInput').click()" class="bg-orange-500 hover:bg-orange-400 text-white px-4 py-2.5 rounded-xl font-bold text-sm shadow transition flex items-center gap-2" title="استعادة نسخة احتياطية">
+                    <i class="fa-solid fa-upload"></i>
+                    استعادة
+                </button>
                 <button onclick="openShareModal()" class="bg-sky-500 hover:bg-sky-400 text-white px-4 py-2.5 rounded-xl font-bold text-sm shadow transition flex items-center gap-2">
                     <i class="fa-solid fa-share-nodes"></i>
                     مشاركة (المدير / المعلم)
@@ -103,6 +124,7 @@
                     <span id="cloudStatusBadge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-700">
                         <i class="fa-solid fa-cloud-arrow-up animate-pulse"></i> جاري الاتصال بالسحابة...
                     </span>
+                    <span id="lastUpdatedBadge" class="text-[11px] text-slate-500 font-normal hidden sm:inline"></span>
                 </div>
                 <div class="flex items-center gap-2">
                     <button onclick="showCumulativeView()" id="btn-cumulative" class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200">
@@ -272,45 +294,45 @@
                         <label class="block text-xs font-bold text-slate-700 mb-1">التأخر (س:د)</label>
                         <input type="text" id="inputLate" placeholder="00:15" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm font-mono focus:outline-none focus:ring-2 focus:ring-amber-500">
                     </div>
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1">انصراف مبكر (س:د)</label>
-                        <input type="text" id="inputEarly" placeholder="00:30" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm font-mono focus:outline-none focus:ring-2 focus:ring-rose-500">
-                    </div>
-                </div>
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">الحالة / الإجازة</label>
-                    <select id="inputStatus" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
-                        <option value="">حاضر</option>
-                        <option value="غياب">غياب</option>
-                        <option value="شخصي - طارئ">شخصي - طارئ</option>
-                        <option value="إجازة مرضية">إجازة مرضية</option>
-                        <option value="استئذان">استئذان</option>
-                    </select>
-                </div>
-                <div class="flex justify-end gap-2 pt-2">
-                    <button type="button" onclick="closeModal()" class="px-4 py-2 bg-slate-100 text-slate-700 rounded-xl text-sm font-bold hover:bg-slate-200 transition">إلغاء</button>
-                    <button type="submit" class="px-5 py-2 bg-teal-600 text-white rounded-xl text-sm font-bold hover:bg-teal-700 transition">حفظ</button>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    <!-- Modal for Absent Teachers by Day/Date -->
-    <div id="absentModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4 no-print">
-        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden">
-            <div class="bg-slate-800 text-white px-6 py-4 flex justify-between items-center">
-                <h3 id="absentModalTitle" class="font-bold text-lg flex items-center gap-2">
-                    <i class="fa-solid fa-user-xmark text-rose-400"></i> الغائبون
+    <!-- Modal for Manager to Manage Excluded Teachers -->
+    <div id="excludedModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[85vh]">
+            <div class="bg-rose-700 text-white px-6 py-4 flex justify-between items-center shrink-0">
+                <h3 class="font-bold text-lg flex items-center gap-2">
+                    <i class="fa-solid fa-user-slash"></i> إدارة المعلمين المستثنين من الحساب والعرض
                 </h3>
-                <button onclick="closeAbsentModal()" class="text-white/80 hover:text-white transition">
+                <button onclick="closeExcludedModal()" class="text-white/80 hover:text-white transition">
                     <i class="fa-solid fa-xmark text-xl"></i>
                 </button>
             </div>
-            <div id="absentModalBody" class="p-6 space-y-3 max-h-[60vh] overflow-y-auto text-sm">
-                <!-- Rendered by JavaScript -->
+            <div class="p-4 bg-rose-50 border-b border-rose-100 text-xs text-rose-800">
+                المعلم المستثنى لا يظهر في الجدول اليومي ولا يُحسب في الإحصائيات أو التقارير المتنوعة أو الغياب حتى تقوم بإعادته.
             </div>
-            <div class="bg-slate-50 px-6 py-3 flex justify-end border-t border-slate-100">
-                <button onclick="closeAbsentModal()" class="px-4 py-2 bg-slate-800 text-white rounded-xl text-sm font-bold hover:bg-slate-700 transition">إغلاق</button>
+            <div id="excludedModalBody" class="p-6 overflow-y-auto space-y-2 flex-grow text-sm">
+                <!-- Rendered by JS -->
+            </div>
+            <div class="bg-slate-50 px-6 py-3 flex justify-end border-t border-slate-100 shrink-0">
+                <button onclick="closeExcludedModal()" class="px-5 py-2 bg-slate-800 text-white rounded-xl text-sm font-bold hover:bg-slate-700 transition">إغلاق</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal for Manager to Manage Teacher Accounts & Reset PINs -->
+    <div id="accountsModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[85vh]">
+            <div class="bg-purple-700 text-white px-6 py-4 flex justify-between items-center shrink-0">
+                <h3 class="font-bold text-lg flex items-center gap-2">
+                    <i class="fa-solid fa-user-shield"></i> إدارة حسابات المعلمين والأرقام السرية
+                </h3>
+                <button onclick="closeAccountsModal()" class="text-white/80 hover:text-white transition">
+                    <i class="fa-solid fa-xmark text-xl"></i>
+                </button>
+            </div>
+            <div id="accountsModalBody" class="p-6 overflow-y-auto space-y-2 flex-grow text-sm">
+                <!-- Rendered by JS -->
+            </div>
+            <div class="bg-slate-50 px-6 py-3 flex justify-end border-t border-slate-100 shrink-0">
+                <button onclick="closeAccountsModal()" class="px-5 py-2 bg-slate-800 text-white rounded-xl text-sm font-bold hover:bg-slate-700 transition">إغلاق</button>
             </div>
         </div>
     </div>
@@ -448,6 +470,52 @@
         </div>
     </div>
 
+    <!-- Modal for Comprehensive Diverse Reports Hub -->
+    <div id="reportsHubModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-5xl overflow-hidden flex flex-col max-h-[92vh]">
+            <div class="bg-gradient-to-l from-indigo-700 to-teal-700 text-white px-6 py-4 flex justify-between items-center shrink-0">
+                <div class="flex items-center gap-3">
+                    <div class="w-11 h-11 rounded-2xl bg-white/15 flex items-center justify-center text-xl">
+                        <i class="fa-solid fa-chart-pie"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-lg">مركز التقارير المتنوعة والشاملة</h3>
+                        <p class="text-xs text-indigo-100">تحليل جميع الأيام المحفوظة (الغياب، التأخر، الاستئذان، الانصراف المبكر، المنضبطين)</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="exportCSV()" class="bg-emerald-500 hover:bg-emerald-400 text-white px-3.5 py-2 rounded-xl text-xs font-bold shadow transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-file-excel"></i> تصدير الكل Excel
+                    </button>
+                    <button onclick="window.print()" class="bg-slate-800 hover:bg-slate-700 text-white px-3.5 py-2 rounded-xl text-xs font-bold shadow transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-print"></i> طباعة
+                    </button>
+                    <button onclick="closeReportsHubModal()" class="text-white/80 hover:text-white transition p-1">
+                        <i class="fa-solid fa-xmark text-xl"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="p-4 bg-slate-50 border-b border-slate-200 flex flex-wrap gap-2 shrink-0">
+                <button onclick="renderHubReport('most_absent')" id="hub-btn-most_absent" class="hub-tab-btn px-3.5 py-2 rounded-xl text-xs font-bold transition bg-rose-600 text-white">الأكثر غياباً</button>
+                <button onclick="renderHubReport('least_absent')" id="hub-btn-least_absent" class="hub-tab-btn px-3.5 py-2 rounded-xl text-xs font-bold transition bg-white border border-slate-200 text-slate-700">الأقل غياباً</button>
+                <button onclick="renderHubReport('most_late')" id="hub-btn-most_late" class="hub-tab-btn px-3.5 py-2 rounded-xl text-xs font-bold transition bg-white border border-slate-200 text-slate-700">الأكثر تأخراً</button>
+                <button onclick="renderHubReport('permissions')" id="hub-btn-permissions" class="hub-tab-btn px-3.5 py-2 rounded-xl text-xs font-bold transition bg-white border border-slate-200 text-slate-700">الاستئذان والانصراف المبكر</button>
+                <button onclick="renderHubReport('disciplined')" id="hub-btn-disciplined" class="hub-tab-btn px-3.5 py-2 rounded-xl text-xs font-bold transition bg-white border border-slate-200 text-slate-700">المنضبطين (صفر غياب وتأخر)</button>
+                <button onclick="renderHubReport('monthly')" id="hub-btn-monthly" class="hub-tab-btn px-3.5 py-2 rounded-xl text-xs font-bold transition bg-white border border-slate-200 text-slate-700">مقارنة الأشهر</button>
+                <button onclick="renderHubReport('all_teachers')" id="hub-btn-all_teachers" class="hub-tab-btn px-3.5 py-2 rounded-xl text-xs font-bold transition bg-white border border-slate-200 text-slate-700">تقرير جميع المعلمين الشامل</button>
+            </div>
+
+            <div id="reportsHubBody" class="p-6 overflow-y-auto flex-grow space-y-3">
+                <!-- Rendered by JS -->
+            </div>
+
+            <div class="bg-slate-50 px-6 py-3 flex justify-end border-t border-slate-100 shrink-0">
+                <button onclick="closeReportsHubModal()" class="px-5 py-2 bg-slate-800 text-white rounded-xl text-sm font-bold hover:bg-slate-700 transition">إغلاق</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Custom Toast Notification -->
     <div id="toast" class="fixed bottom-5 left-5 bg-slate-800 text-white px-5 py-3 rounded-xl shadow-xl flex items-center gap-3 transform translate-y-20 opacity-0 transition-all duration-300 z-50 no-print">
         <i class="fa-solid fa-circle-check text-emerald-400"></i>
@@ -574,55 +642,173 @@
         ];
 
         const STORAGE_KEY = 'huduri_archive_v1';
+        const PINS_KEY = 'huduri_teacher_pins_v1';
+        const EXCLUDED_KEY = 'huduri_excluded_teachers_v1';
         let archive = {};
+        let teacherPins = {};
+        let excludedIds = [];
         let currentDayKey = 'الأحد، 11 رجب 1448 هـ (20 ديسمبر 2026 م)';
         let teachers = [];
         let currentFilter = 'all';
         let isCumulativeMode = false;
 
-        // Load archive from localStorage first, then sync from Firebase Cloud
+        function loadExcludedIds() {
+            try {
+                const saved = localStorage.getItem(EXCLUDED_KEY);
+                if (saved) excludedIds = JSON.parse(saved);
+            } catch (e) {
+                console.error('Error loading excluded teachers:', e);
+            }
+            updateExcludedBadge();
+        }
+
+        function saveExcludedIds() {
+            try {
+                localStorage.setItem(EXCLUDED_KEY, JSON.stringify(excludedIds));
+            } catch (e) {
+                console.error('Error saving excluded teachers:', e);
+            }
+            updateExcludedBadge();
+        }
+
+        function updateExcludedBadge() {
+            const badge = document.getElementById('excludedCountBadge');
+            if (badge) badge.textContent = excludedIds.length;
+        }
+
+        function isExcluded(teacherId) {
+            return excludedIds.includes(String(teacherId).trim());
+        }
+
+        function toggleExcludeTeacher(teacherId, name = '') {
+            const idStr = String(teacherId).trim();
+            if (isExcluded(idStr)) {
+                excludedIds = excludedIds.filter(id => id !== idStr);
+                showToast(`تم إعادة المعلم (${name || idStr}) إلى الحساب والعرض`);
+            } else {
+                excludedIds.push(idStr);
+                showToast(`تم استثناء المعلم (${name || idStr}) من الحساب والعرض`);
+            }
+            saveExcludedIds();
+            renderTable();
+            const modal = document.getElementById('excludedModal');
+            if (modal && !modal.classList.contains('hidden')) {
+                openExcludedModal();
+            }
+        }
+
+        function openExcludedModal() {
+            const body = document.getElementById('excludedModalBody');
+            body.innerHTML = '';
+
+            // Collect all unique teachers across archive + initial list
+            const map = {};
+            initialTeachersData.forEach(t => { map[t.id] = { id: t.id, name: t.name }; });
+            Object.keys(archive).forEach(dayKey => {
+                (archive[dayKey] || []).forEach(t => {
+                    if (!map[t.id]) map[t.id] = { id: t.id, name: t.name };
+                });
+            });
+
+            const allList = Object.values(map).sort((a, b) => {
+                const aEx = isExcluded(a.id) ? 0 : 1;
+                const bEx = isExcluded(b.id) ? 0 : 1;
+                if (aEx !== bEx) return aEx - bEx;
+                return a.name.localeCompare(b.name, 'ar');
+            });
+
+            allList.forEach((t, i) => {
+                const ex = isExcluded(t.id);
+                body.innerHTML += `
+                    <div class="flex items-center justify-between p-3 ${ex ? 'bg-rose-50 border-rose-200' : 'bg-slate-50 border-slate-200'} border rounded-xl">
+                        <div>
+                            <div class="font-bold ${ex ? 'text-rose-800 line-through' : 'text-slate-800'}">${i + 1}. ${t.name}</div>
+                            <div class="text-xs font-mono text-slate-500">${t.id}</div>
+                        </div>
+                        <button onclick="toggleExcludeTeacher('${t.id}', '${t.name}')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${ex ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : 'bg-rose-100 hover:bg-rose-200 text-rose-700'}">
+                            ${ex ? '<i class="fa-solid fa-rotate-left ml-1"></i>إعادة للحساب' : '<i class="fa-solid fa-user-slash ml-1"></i>استثناء'}
+                        </button>
+                    </div>
+                `;
+            });
+
+            const modal = document.getElementById('excludedModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeExcludedModal() {
+            const modal = document.getElementById('excludedModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function loadTeacherPins() {
+            try {
+                const saved = localStorage.getItem(PINS_KEY);
+                if (saved) teacherPins = JSON.parse(saved);
+            } catch (e) {
+                console.error('Error loading PINs:', e);
+            }
+        }
+
+        function saveTeacherPins() {
+            try {
+                localStorage.setItem(PINS_KEY, JSON.stringify(teacherPins));
+            } catch (e) {
+                console.error('Error saving PINs:', e);
+            }
+        }
+
+        function updateLastUpdatedBadge() {
+            const el = document.getElementById('lastUpdatedBadge');
+            if (el) {
+                el.textContent = `آخر تحديث: ${new Date().toLocaleString('ar-SA')}`;
+            }
+        }
+
         async function loadArchive() {
             try {
-                const saved = localStorage.getItem(STORAGE_KEY);
-                if (saved) {
-                    archive = JSON.parse(saved);
+                const savedLocal = localStorage.getItem(STORAGE_KEY);
+                if (savedLocal) {
+                    archive = JSON.parse(savedLocal);
                 }
             } catch (e) {
-                console.error('Error loading archive:', e);
+                console.error('Error loading local archive:', e);
             }
 
-            // Try loading latest archive from Firebase Cloud
             if (typeof window.loadArchiveFromCloud === 'function') {
                 const cloudData = await window.loadArchiveFromCloud();
-                if (cloudData && Object.keys(cloudData).length > 0) {
+                if (cloudData && typeof cloudData === 'object' && Object.keys(cloudData).length > 0) {
                     archive = cloudData;
                     try {
                         localStorage.setItem(STORAGE_KEY, JSON.stringify(archive));
                     } catch (e) {
-                        console.error('Error caching cloud archive:', e);
+                        console.error('Error syncing cloud data locally:', e);
                     }
                 }
             }
 
-            // Ensure initial default day exists if archive is empty
-            if (Object.keys(archive).length === 0) {
+            const keys = Object.keys(archive);
+            if (keys.length === 0) {
                 archive[currentDayKey] = JSON.parse(JSON.stringify(initialTeachersData));
-                saveArchive();
-            } else if (!archive[currentDayKey]) {
-                const keys = Object.keys(archive);
-                currentDayKey = keys[keys.length - 1];
+                teachers = archive[currentDayKey];
+            } else {
+                if (!archive[currentDayKey]) {
+                    currentDayKey = keys[keys.length - 1];
+                }
+                teachers = archive[currentDayKey];
             }
 
-            teachers = archive[currentDayKey] || [];
-            document.getElementById('reportDateDisplay').textContent = currentDayKey;
-            document.getElementById('printDateDisplay').textContent = `ثانوية الأمير عبد المجيد بن عبد العزيز - مسارات | ${currentDayKey}`;
             renderArchiveBar();
             renderTable();
+            updateLastUpdatedBadge();
         }
 
         function saveArchive() {
             try {
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(archive));
+                updateLastUpdatedBadge();
             } catch (e) {
                 console.error('Error saving archive locally:', e);
             }
@@ -631,26 +817,146 @@
             }
         }
 
-        // Render dropdown list for each saved day
+        // Backup & Restore Functions
+        function downloadBackup() {
+            const backupPayload = {
+                version: '2.0',
+                exportedAt: new Date().toISOString(),
+                archive,
+                teacherPins
+            };
+            const blob = new Blob([JSON.stringify(backupPayload, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `نسخة_احتياطية_حضوري_${new Date().toISOString().slice(0, 10)}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            showToast('تم تنزيل النسخة الاحتياطية الكاملة بنجاح');
+        }
+
+        function restoreBackup(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    if (data.archive && typeof data.archive === 'object') {
+                        archive = data.archive;
+                        if (data.teacherPins) {
+                            teacherPins = data.teacherPins;
+                            saveTeacherPins();
+                        }
+                        saveArchive();
+                        const keys = Object.keys(archive);
+                        if (keys.length > 0) {
+                            currentDayKey = keys[keys.length - 1];
+                            teachers = archive[currentDayKey];
+                        }
+                        renderArchiveBar();
+                        renderTable();
+                        showToast('تمت استعادة النسخة الاحتياطية بنجاح!');
+                    } else {
+                        showToast('ملف النسخة الاحتياطية غير صالح.');
+                    }
+                } catch (err) {
+                    showToast('تعذر قراءة ملف النسخة الاحتياطية.');
+                } finally {
+                    event.target.value = '';
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        // Manager Accounts Modal
+        function openAccountsModal() {
+            const body = document.getElementById('accountsModalBody');
+            body.innerHTML = '';
+            const allTeachers = getAllTeachersAggregated();
+            allTeachers.forEach((t, i) => {
+                const hasPin = !!teacherPins[t.id];
+                body.innerHTML += `
+                    <div class="flex items-center justify-between p-3 bg-slate-50 border border-slate-200 rounded-xl">
+                        <div>
+                            <div class="font-bold text-slate-800">${i + 1}. ${t.name}</div>
+                            <div class="text-xs font-mono text-slate-500">${t.id}</div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${hasPin ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">
+                                ${hasPin ? 'مفعل برقم سري' : 'بانتظار أول دخول'}
+                            </span>
+                            ${hasPin ? `<button onclick="resetTeacherPin('${t.id}')" class="px-3 py-1.5 bg-rose-100 text-rose-700 hover:bg-rose-200 rounded-lg text-xs font-bold transition">إعادة تعيين</button>` : ''}
+                        </div>
+                    </div>
+                `;
+            });
+            const modal = document.getElementById('accountsModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeAccountsModal() {
+            const modal = document.getElementById('accountsModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function resetTeacherPin(teacherId) {
+            delete teacherPins[teacherId];
+            saveTeacherPins();
+            openAccountsModal();
+            showToast('تم إعادة تعيين الرقم السري للمعلم بنجاح');
+        }
+
         function renderArchiveBar() {
             const container = document.getElementById('daysArchiveList');
-            const btnCumulative = document.getElementById('btn-cumulative');
-            const btnDelete = document.getElementById('btn-delete-day');
             if (!container) return;
-
             container.innerHTML = '';
-            const keys = Object.keys(archive);
 
-            if (isCumulativeMode) {
-                btnCumulative.className = 'px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 bg-indigo-600 text-white shadow';
-                btnDelete.classList.add('hidden');
-            } else {
-                btnCumulative.className = 'px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200';
-                btnDelete.classList.remove('hidden');
+            const keys = Object.keys(archive);
+            if (keys.length === 0) return;
+
+            function getDaySortValue(dayStr) {
+                const normalized = String(dayStr)
+                    .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+
+                // 1. Try extracting numeric date (e.g., 2026/12/20 or 2026-12-20)
+                const ymd = normalized.match(/(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+                if (ymd) {
+                    return parseInt(ymd[1], 10) * 10000 + parseInt(ymd[2], 10) * 100 + parseInt(ymd[3], 10);
+                }
+
+                // 2. Fallback: Try extracting Hijri date (e.g., 11 رجب 1448)
+                const hijriMonths = {
+                    'محرم': 1, 'صفر': 2, 'ربيع الأول': 3, 'ربيع الاول': 3,
+                    'ربيع الآخر': 4, 'ربيع الاخر': 4, 'ربيع الثاني': 4,
+                    'جمادى الأولى': 5, 'جمادى الاولى': 5, 'جمادى الآخرة': 6, 'جمادى الاخرة': 6, 'جمادى الثاني': 6,
+                    'رجب': 7, 'شعبان': 8, 'رمضان': 9, 'شوال': 10,
+                    'ذو القعدة': 11, 'ذو الحجة': 12
+                };
+                for (const [mName, mNum] of Object.entries(hijriMonths)) {
+                    const re = new RegExp(`(\\d{1,2})\\s+${mName}\\s+(\\d{4})`);
+                    const m = normalized.match(re);
+                    if (m) {
+                        return parseInt(m[2], 10) * 10000 + mNum * 100 + parseInt(m[1], 10);
+                    }
+                }
+
+                return 0;
             }
 
+            // Sort keys chronologically by date (oldest to newest)
+            const sortedKeys = [...keys].sort((a, b) => {
+                const valA = getDaySortValue(a);
+                const valB = getDaySortValue(b);
+                if (valA !== valB) return valA - valB;
+                return a.localeCompare(b, 'ar');
+            });
+
             const wrapper = document.createElement('div');
-            wrapper.className = 'relative w-full sm:w-96';
+            wrapper.className = 'relative w-full sm:w-80';
 
             const icon = document.createElement('i');
             icon.className = 'fa-regular fa-calendar-days absolute right-3.5 top-1/2 -translate-y-1/2 text-teal-600 pointer-events-none';
@@ -659,7 +965,7 @@
             select.id = 'daySelectDropdown';
             select.className = 'w-full pr-10 pl-4 py-2.5 bg-slate-50 border border-teal-200 rounded-xl text-sm font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500 cursor-pointer transition';
 
-            keys.forEach(dayKey => {
+            sortedKeys.forEach(dayKey => {
                 const option = document.createElement('option');
                 option.value = dayKey;
                 option.textContent = dayKey;
@@ -710,6 +1016,7 @@
             keys.forEach(dayKey => {
                 const dayList = archive[dayKey] || [];
                 dayList.forEach(t => {
+                    if (isExcluded(t.id)) return;
                     if (!aggregatedMap[t.id]) {
                         aggregatedMap[t.id] = {
                             num: 0,
@@ -723,7 +1030,7 @@
                     aggregatedMap[t.id].lateMins += timeToMinutes(t.late);
                     aggregatedMap[t.id].earlyMins += timeToMinutes(t.early);
                     if (t.status && t.status.includes('غياب')) {
-                        aggregatedMap[t.id].absentDays += 1;
+                        aggregatedMap[t.id].absentDays++;
                     }
                 });
             });
@@ -810,7 +1117,7 @@
             body.innerHTML = '';
 
             title.innerHTML = `<i class="fa-solid fa-user-xmark text-rose-400"></i> الغائبون اليوم (${currentDayKey})`;
-            const todayAbsent = teachers.filter(t => t.status && t.status.includes('غياب'));
+            const todayAbsent = teachers.filter(t => !isExcluded(t.id) && t.status && t.status.includes('غياب'));
 
             if (todayAbsent.length === 0) {
                 body.innerHTML = `<div class="text-center py-8 text-slate-400"><i class="fa-solid fa-check-circle text-3xl text-emerald-500 mb-2"></i><p>لا يوجد غائبون في هذا اليوم.</p></div>`;
@@ -839,17 +1146,26 @@
             const view = params.get('view');
             const idParam = params.get('id');
             if (view === 'teacher') {
-                if (idParam && teachers.some(t => t.id === idParam)) {
+                // Hide admin-only buttons immediately
+                document.querySelectorAll('header button, #btn-delete-day').forEach(btn => btn.classList.add('hidden'));
+                const overlay = document.getElementById('teacherPortalOverlay');
+
+                if (idParam && teachers.find(t => t.id === idParam)) {
+                    // Direct access: open teacher report immediately without PIN/login
                     loggedInTeacherId = idParam;
+                    overlay.classList.add('hidden');
+                    overlay.classList.remove('flex');
                     document.getElementById('searchInput').value = idParam;
                     document.getElementById('searchInput').disabled = true;
-                    document.querySelectorAll('header button, #btn-delete-day').forEach(btn => btn.classList.add('hidden'));
                     renderTable();
                     openTeacherReportModal(idParam);
                 } else {
-                    const overlay = document.getElementById('teacherPortalOverlay');
+                    // Show simple ID-only entry if no ID in URL
                     overlay.classList.remove('hidden');
                     overlay.classList.add('flex');
+                    if (idParam) {
+                        document.getElementById('teacherLoginIdInput').value = idParam;
+                    }
                 }
             }
         }
@@ -861,9 +1177,11 @@
             const found = teachers.find(t => t.id === enteredId);
 
             if (!found) {
+                errEl.textContent = 'رقم الهوية غير مسجل في النظام.';
                 errEl.classList.remove('hidden');
                 return;
             }
+
             errEl.classList.add('hidden');
             loggedInTeacherId = enteredId;
 
@@ -876,6 +1194,7 @@
             // Hide admin-only buttons in header & archive
             document.querySelectorAll('header button, #btn-delete-day').forEach(btn => btn.classList.add('hidden'));
             renderTable();
+            openTeacherReportModal(enteredId);
             showToast(`مرحباً أ. ${found.name} (وضع القراءة فقط)`);
         }
 
@@ -903,7 +1222,7 @@
                 Object.keys(archive).forEach(dayKey => {
                     const dayList = archive[dayKey] || [];
                     dayList.forEach(t => {
-                        if (t.status === 'غياب') {
+                        if (!isExcluded(t.id) && t.status === 'غياب') {
                             if (!absentMap[t.id]) absentMap[t.id] = { name: t.name, dates: [] };
                             absentMap[t.id].dates.push(dayKey);
                         }
@@ -957,10 +1276,11 @@
                     const lMins = timeToMinutes(t.late);
                     const eMins = timeToMinutes(t.early);
                     const isAbsent = t.status && t.status.includes('غياب');
+                    const isPermission = t.status && (t.status.includes('استئذان') || t.status.includes('شخصي') || t.status.includes('طارئ') || t.status.includes('مرضية'));
                     if (lMins > 0) { totalLateMins += lMins; lateDays++; }
                     if (eMins > 0) { totalEarlyMins += eMins; earlyDays++; }
                     if (isAbsent) { absentDays++; }
-                    history.push({ dayKey, late: t.late, early: t.early, lMins, eMins, status: t.status || 'حاضر', isAbsent });
+                    history.push({ dayKey, late: t.late, early: t.early, lMins, eMins, status: t.status || 'حاضر', isAbsent, isPermission });
                 }
             });
 
@@ -1036,7 +1356,8 @@
                 } else {
                     if (item.lMins > 0) badges += `<span class="px-2 py-0.5 rounded-lg bg-amber-100 text-amber-800 text-xs font-bold font-mono"><i class="fa-solid fa-clock ml-1"></i>تأخر: ${item.late}</span>`;
                     if (item.eMins > 0) badges += `<span class="px-2 py-0.5 rounded-lg bg-rose-100 text-rose-800 text-xs font-bold font-mono"><i class="fa-solid fa-door-open ml-1"></i>انصراف: ${item.early}</span>`;
-                    if (item.lMins === 0 && item.eMins === 0) badges += `<span class="px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-700 text-xs font-bold"><i class="fa-solid fa-check ml-1"></i>حاضر منضبط</span>`;
+                    if (item.status && item.status !== 'حاضر') badges += `<span class="px-2 py-0.5 rounded-lg bg-blue-100 text-blue-700 text-xs font-bold"><i class="fa-solid fa-note-sticky ml-1"></i>ملاحظة: ${item.status}</span>`;
+                    if (item.lMins === 0 && item.eMins === 0 && (!item.status || item.status === 'حاضر')) badges += `<span class="px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-700 text-xs font-bold"><i class="fa-solid fa-check ml-1"></i>حاضر منضبط</span>`;
                 }
                 listEl.innerHTML += `
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 bg-white border border-slate-200 rounded-xl">
@@ -1057,6 +1378,153 @@
             showToast('تم نسخ رابط التقرير الفردي للمعلم!');
         }
 
+        // Comprehensive Diverse Reports Hub Logic
+        function openReportsHubModal() {
+            const modal = document.getElementById('reportsHubModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            renderHubReport('most_absent');
+        }
+
+        function closeReportsHubModal() {
+            const modal = document.getElementById('reportsHubModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function getAllTeachersAggregated() {
+            const map = {};
+            Object.keys(archive).forEach(dayKey => {
+                (archive[dayKey] || []).forEach(t => {
+                    if (isExcluded(t.id)) return;
+                    if (!map[t.id]) {
+                        map[t.id] = {
+                            id: t.id,
+                            name: t.name,
+                            lateMins: 0,
+                            earlyMins: 0,
+                            absentDays: 0,
+                            permissionDays: 0,
+                            notes: new Set(),
+                            totalDays: 0
+                        };
+                    }
+                    const rec = map[t.id];
+                    rec.totalDays++;
+                    rec.lateMins += timeToMinutes(t.late);
+                    rec.earlyMins += timeToMinutes(t.early);
+                    if (t.status && t.status.includes('غياب')) {
+                        rec.absentDays++;
+                    }
+                    if (t.status && t.status !== 'حاضر' && !t.status.includes('غياب')) {
+                        rec.permissionDays++;
+                        rec.notes.add(t.status);
+                    }
+                });
+            });
+            return Object.values(map).map(item => ({
+                ...item,
+                totalMins: item.lateMins + item.earlyMins,
+                notesList: Array.from(item.notes).join('، ') || '-'
+            }));
+        }
+
+        function renderHubReport(type) {
+            document.querySelectorAll('.hub-tab-btn').forEach(btn => {
+                btn.className = 'hub-tab-btn px-3.5 py-2 rounded-xl text-xs font-bold transition bg-white border border-slate-200 text-slate-700 hover:bg-slate-100';
+            });
+            const activeBtn = document.getElementById(`hub-btn-${type}`);
+            if (activeBtn) {
+                activeBtn.className = 'hub-tab-btn px-3.5 py-2 rounded-xl text-xs font-bold transition bg-teal-600 text-white shadow';
+            }
+
+            const body = document.getElementById('reportsHubBody');
+            let list = getAllTeachersAggregated();
+
+            if (type === 'most_absent') {
+                list = list.filter(t => t.absentDays > 0).sort((a, b) => b.absentDays - a.absentDays);
+            } else if (type === 'least_absent') {
+                list = list.sort((a, b) => a.absentDays - b.absentDays);
+            } else if (type === 'most_late') {
+                list = list.filter(t => t.lateMins > 0).sort((a, b) => b.lateMins - a.lateMins);
+            } else if (type === 'permissions') {
+                list = list.filter(t => t.permissionDays > 0 || t.earlyMins > 0).sort((a, b) => (b.earlyMins + b.permissionDays * 60) - (a.earlyMins + a.permissionDays * 60));
+            } else if (type === 'disciplined') {
+                list = list.filter(t => t.absentDays === 0 && t.lateMins === 0 && t.earlyMins === 0);
+            } else if (type === 'monthly') {
+                const monthMap = {};
+                Object.keys(archive).forEach(dayKey => {
+                    const mMatch = dayKey.match(/(يناير|فبراير|مارس|أبريل|ابريل|مايو|يونيو|يوليو|أغسطس|اغسطس|سبتمبر|أكتوبر|اكتوبر|نوفمبر|ديسمبر|محرم|صفر|ربيع الأول|ربيع الآخر|جمادى الأولى|جمادى الآخرة|رجب|شعبان|رمضان|شوال|ذو القعدة|ذو الحجة)/);
+                    const monthName = mMatch ? mMatch[1] : 'غير محدد';
+                    if (!monthMap[monthName]) monthMap[monthName] = { days: 0, lateMins: 0, earlyMins: 0, absentCount: 0 };
+                    monthMap[monthName].days++;
+                    (archive[dayKey] || []).forEach(t => {
+                        if (isExcluded(t.id)) return;
+                        monthMap[monthName].lateMins += timeToMinutes(t.late);
+                        monthMap[monthName].earlyMins += timeToMinutes(t.early);
+                        if (t.status && t.status.includes('غياب')) monthMap[monthName].absentCount++;
+                    });
+                });
+                let mHtml = `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">`;
+                Object.entries(monthMap).forEach(([m, stats]) => {
+                    mHtml += `
+                        <div class="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-2">
+                            <h4 class="font-extrabold text-teal-800 text-base flex items-center gap-2"><i class="fa-regular fa-calendar"></i> شهر ${m}</h4>
+                            <div class="text-xs text-slate-600 flex justify-between"><span>عدد الأيام المسجلة:</span><span class="font-bold">${stats.days}</span></div>
+                            <div class="text-xs text-amber-700 flex justify-between"><span>مجموع التأخر:</span><span class="font-mono font-bold">${minutesToTime(stats.lateMins)}</span></div>
+                            <div class="text-xs text-rose-700 flex justify-between"><span>مجموع الانصراف المبكر:</span><span class="font-mono font-bold">${minutesToTime(stats.earlyMins)}</span></div>
+                            <div class="text-xs text-slate-700 flex justify-between"><span>حالات الغياب:</span><span class="font-bold">${stats.absentCount}</span></div>
+                        </div>`;
+                });
+                mHtml += `</div>`;
+                body.innerHTML = mHtml;
+                return;
+            } else {
+                list = list.sort((a, b) => b.totalMins - a.totalMins);
+            }
+
+            if (list.length === 0) {
+                body.innerHTML = `<div class="text-center py-10 text-slate-400"><i class="fa-solid fa-folder-open text-4xl mb-2"></i><p>لا توجد بيانات في هذا التقرير حالياً.</p></div>`;
+                return;
+            }
+
+            let html = `
+                <div class="overflow-x-auto border border-slate-200 rounded-2xl">
+                    <table class="w-full text-right text-sm">
+                        <thead class="bg-slate-100 text-slate-700 text-xs font-bold">
+                            <tr>
+                                <th class="p-3 text-center w-10">#</th>
+                                <th class="p-3">اسم المعلم</th>
+                                <th class="p-3 font-mono">رقم الهوية</th>
+                                <th class="p-3 text-center">الغياب</th>
+                                <th class="p-3 text-center">التأخر</th>
+                                <th class="p-3 text-center">انصراف مبكر</th>
+                                <th class="p-3 text-center">الإجمالي (تأخر+انصراف)</th>
+                                <th class="p-3 text-center">الاستئذان / الملاحظات</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+            `;
+
+            list.forEach((t, i) => {
+                html += `
+                    <tr class="hover:bg-slate-50">
+                        <td class="p-3 text-center text-slate-400 font-bold">${i + 1}</td>
+                        <td class="p-3 font-bold text-slate-800">${t.name}</td>
+                        <td class="p-3 font-mono text-xs text-slate-500">${t.id}</td>
+                        <td class="p-3 text-center font-bold ${t.absentDays > 0 ? 'text-rose-600' : 'text-emerald-600'}">${t.absentDays} أيام</td>
+                        <td class="p-3 text-center font-mono ${t.lateMins > 0 ? 'text-amber-600 font-bold' : 'text-slate-300'}">${t.lateMins > 0 ? minutesToTime(t.lateMins) : '-'}</td>
+                        <td class="p-3 text-center font-mono ${t.earlyMins > 0 ? 'text-rose-600 font-bold' : 'text-slate-300'}">${t.earlyMins > 0 ? minutesToTime(t.earlyMins) : '-'}</td>
+                        <td class="p-3 text-center font-mono font-extrabold ${t.totalMins > 0 ? 'text-indigo-700' : 'text-slate-300'}">${t.totalMins > 0 ? minutesToTime(t.totalMins) : '-'}</td>
+                        <td class="p-3 text-center text-xs text-blue-700 font-bold">${t.notesList}</td>
+                    </tr>
+                `;
+            });
+
+            html += `</tbody></table></div>`;
+            body.innerHTML = html;
+        }
+
         // Render Teachers Table & Update KPI Summary Cards
         function renderTable() {
             const tbody = document.getElementById('teachersTableBody');
@@ -1069,7 +1537,9 @@
             let earlyCount = 0;
             let absentCount = 0;
 
-            teachers.forEach(t => {
+            const activeTeachers = teachers.filter(t => !isExcluded(t.id));
+
+            activeTeachers.forEach(t => {
                 const l = timeToMinutes(t.late);
                 const e = timeToMinutes(t.early);
                 if (l > 0) {
@@ -1086,7 +1556,7 @@
             });
 
             // Update KPI Cards
-            document.getElementById('stat-total-teachers').textContent = teachers.length;
+            document.getElementById('stat-total-teachers').textContent = activeTeachers.length;
             document.getElementById('stat-total-late').textContent = minutesToTime(totalLateMins);
             document.getElementById('stat-late-count').textContent = `${lateCount} متأخرين (${totalLateMins} د)`;
             document.getElementById('stat-total-early').textContent = minutesToTime(totalEarlyMins);
@@ -1099,6 +1569,7 @@
 
             // Filter rows
             const filtered = teachers.filter((t, index) => {
+                if (isExcluded(t.id)) return false;
                 t._originalIndex = index;
                 const matchesSearch = t.name.toLowerCase().includes(searchQuery) || t.id.includes(searchQuery);
                 if (!matchesSearch) return false;
@@ -1182,6 +1653,9 @@
                         ${loggedInTeacherId ? `<span class="text-[11px] font-bold text-slate-400">قراءة فقط</span>` : `
                         <button onclick="openEditModal(${t._originalIndex})" class="text-teal-600 hover:bg-teal-50 p-2 rounded-lg transition" title="تعديل">
                             <i class="fa-solid fa-pen-to-square"></i>
+                        </button>
+                        <button onclick="toggleExcludeTeacher('${t.id}', '${t.name}')" class="text-amber-600 hover:bg-amber-50 p-2 rounded-lg transition" title="استثناء المعلم من العرض والحساب">
+                            <i class="fa-solid fa-user-slash"></i>
                         </button>
                         <button onclick="deleteTeacher(${t._originalIndex})" class="text-rose-500 hover:bg-rose-50 p-2 rounded-lg transition" title="حذف">
                             <i class="fa-solid fa-trash-can"></i>
@@ -1312,7 +1786,7 @@
             csvContent += "م,اسم المعلم,رقم الهوية,التأخر,الانصراف المبكر,المجموع (ساعة:دقيقة),المجموع (بالدقائق),الحالة\n";
             
             let totalL = 0, totalE = 0;
-            teachers.forEach(t => {
+            teachers.filter(t => !isExcluded(t.id)).forEach(t => {
                 const lMins = timeToMinutes(t.late);
                 const eMins = timeToMinutes(t.early);
                 totalL += lMins;
@@ -1394,7 +1868,7 @@
                         if (!idMatches) return;
 
                         idMatches.forEach(id => {
-                            if (seenIds.has(id)) return;
+                            if (seenIds.has(id) || isExcluded(id)) return;
                             seenIds.add(id);
 
                             let status = '';
@@ -1444,6 +1918,9 @@
 
                     if (parsedTeachers.length > 0) {
                         const dayLabel = cleanFileName || `يوم ${new Date().toLocaleDateString('ar-SA')} (${successCount + 1})`;
+                        if (archive[dayLabel]) {
+                            showToast(`تنبيه: اليوم (${dayLabel}) موجود مسبقاً، تم تحديث بياناته دون تكرار.`);
+                        }
                         archive[dayLabel] = parsedTeachers;
                         lastDayLabel = dayLabel;
                         lastParsedTeachers = parsedTeachers;
@@ -1476,7 +1953,24 @@
 
         // Initialize on load
         window.onload = async () => {
+            loadExcludedIds();
+            loadTeacherPins();
+            updateLastUpdatedBadge();
+            // 1. Check URL role immediately so teacher NEVER sees admin page while cloud loads
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('view') === 'teacher') {
+                document.querySelectorAll('header button, #btn-delete-day').forEach(btn => btn.classList.add('hidden'));
+                if (!params.get('id')) {
+                    const overlay = document.getElementById('teacherPortalOverlay');
+                    overlay.classList.remove('hidden');
+                    overlay.classList.add('flex');
+                }
+            }
+
+            // 2. Load archive (local + cloud)
             await loadArchive();
+
+            // 3. Apply teacher filter / open individual report if ID param exists
             checkUrlRole();
         };
     </script>
