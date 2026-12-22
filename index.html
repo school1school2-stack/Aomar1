@@ -16,12 +16,14 @@
   <!-- مكتبة PDF.js لقراءة وتحليل ملفات PDF الصادرة من منصة حضوري بدقة داخل المتصفح -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 
-  <!-- فحص فوري قبل رسم الصفحة لمنع ظهور لوحة التحكم الرئيسية للمعلم عند فتح رابط صفحته -->
+  <!-- فحص فوري قبل رسم الصفحة لتحديد وضع صفحة المعلم أو قفل لوحة المسؤول -->
   <script>
     (function () {
       const params = new URLSearchParams(window.location.search);
       if (params.get('view') === 'teacher' && params.get('id')) {
         document.documentElement.classList.add('teacher-public-mode');
+      } else if (sessionStorage.getItem('huduri_admin_auth') !== '1') {
+        document.documentElement.classList.add('admin-locked');
       }
     })();
   </script>
@@ -108,16 +110,61 @@
     #tableBody > tr:nth-child(odd) > td { background-color: #ffffff; }
     #tableBody > tr:nth-child(even) > td { background-color: #f4f5f6; }
     #tableBody > tr:hover > td { background-color: #edf4f1 !important; }
-    /* زيادة وضوح الفصل والتباعد بين صفوف المعلمين */
     #tableBody > tr > td { border-bottom: 1.5px solid #e2e8f0; }
 
     /* إخفاء فوري للواجهة الرئيسية وإظهار صفحة المعلم مباشرة عند فتح رابط المشاركة */
     html.teacher-public-mode #appShell { display: none !important; }
     html.teacher-public-mode #dragOverlay { display: none !important; }
+    html.teacher-public-mode #adminLoginOverlay { display: none !important; }
     html.teacher-public-mode #teacherPublicView { display: flex !important; }
+
+    /* إخفاء لوحة التحكم وإظهار شاشة تسجيل دخول المسؤول عند عدم التحقق */
+    html.admin-locked #appShell { display: none !important; }
+    html.admin-locked #dragOverlay { display: none !important; }
+    html.admin-locked #adminLoginOverlay { display: flex !important; }
   </style>
 </head>
 <body class="min-h-screen antialiased flex flex-col">
+
+  <!-- ========================= شاشة تسجيل دخول المسؤول (حماية لوحة التحكم) ========================= -->
+  <div id="adminLoginOverlay" class="hidden fixed inset-0 z-[100] items-center justify-center bg-gradient-to-br from-huduri-900 via-[#0a5240] to-slate-900 p-4 no-print">
+    <div class="w-full max-w-md rounded-3xl bg-white shadow-2xl overflow-hidden animate-fade-slide">
+      <div class="huduri-header-gradient px-6 py-7 text-center text-white">
+        <div class="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-white/15 ring-1 ring-white/25">
+          <svg class="h-7 w-7 text-amber-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+          </svg>
+        </div>
+        <h1 class="text-lg font-bold">الدخول إلى لوحة المسؤول</h1>
+        <p class="mt-1 text-xs text-emerald-100/90">هذه الصفحة محمية ومخصصة لمسؤول النظام فقط</p>
+      </div>
+
+      <form onsubmit="handleAdminLogin(event)" class="p-6 space-y-4">
+        <div id="adminLoginError" class="hidden rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs font-bold text-rose-700 text-center">
+          ⚠️ الاسم أو رقم الهوية غير صحيح، لا يُسمح بالدخول إلا للمسؤول.
+        </div>
+
+        <div>
+          <label for="adminNameInput" class="block text-xs font-bold text-slate-700 mb-1.5">اسم المسؤول</label>
+          <input id="adminNameInput" type="text" required autocomplete="off" placeholder="أدخل اسم المسؤول..." class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm font-semibold text-slate-800 focus:border-huduri-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-huduri-500/20" />
+        </div>
+
+        <div>
+          <label for="adminIdInput" class="block text-xs font-bold text-slate-700 mb-1.5">رقم الهوية</label>
+          <input id="adminIdInput" type="password" inputmode="numeric" required autocomplete="off" placeholder="أدخل رقم الهوية (10 أرقام)..." class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm font-bold text-slate-800 tabular-nums text-right focus:border-huduri-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-huduri-500/20" />
+        </div>
+
+        <button type="submit" class="w-full rounded-xl bg-huduri-700 hover:bg-huduri-800 active:scale-[0.99] py-3 text-sm font-bold text-white shadow-sm transition cursor-pointer">
+          دخول إلى لوحة المسؤول
+        </button>
+
+        <div class="pt-3 border-t border-slate-100 text-center text-[11px] text-slate-500 space-y-1">
+          <p class="font-bold text-huduri-900">ثانوية الأمير عبد المجيد بن عبدالعزيز</p>
+          <p>نظام حضوري لحساب التأخر والانصراف والاستئذان</p>
+        </div>
+      </form>
+    </div>
+  </div>
 
   <!-- ========================= صفحة عرض المعلم المستقلة (عند فتح ?view=teacher&id=...) ========================= -->
   <div id="teacherPublicView" class="hidden min-h-screen flex-col bg-[#f3f6f8] no-print">
@@ -294,6 +341,14 @@
                 </button>
               </div>
             </div>
+
+            <!-- زر تسجيل الخروج وقفل لوحة المسؤول -->
+            <button onclick="logoutAdmin()" class="inline-flex items-center gap-1.5 rounded-xl bg-rose-600/90 hover:bg-rose-500 active:scale-[0.98] px-3 py-2.5 text-xs sm:text-sm font-semibold text-white shadow-sm ring-1 ring-white/15 transition cursor-pointer" title="تسجيل الخروج وقفل لوحة المسؤول">
+              <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+              </svg>
+              <span>خروج</span>
+            </button>
 
           </div>
         </div>
@@ -1042,6 +1097,55 @@
       </div>
     `;
 
+    // بيانات التحقق من هوية المسؤول للوحة التحكم
+    const ADMIN_AUTH_KEY = 'huduri_admin_auth';
+    const ADMIN_REQUIRED_NAME = 'عمر ابا الخيل';
+    const ADMIN_REQUIRED_ID = '1092296175';
+
+    // تطبيع مرن لاسم المسؤول (لتوحيد الهمزات والمسافات عند الكتابة)
+    function normalizeAdminName(str) {
+      return normalizeArabic(str || '')
+        .replace(/[أإآ]/g, 'ا')
+        .replace(/\s+/g, '')
+        .trim();
+    }
+
+    function isAdminAuthenticated() {
+      return sessionStorage.getItem(ADMIN_AUTH_KEY) === '1';
+    }
+
+    function handleAdminLogin(event) {
+      event.preventDefault();
+      const nameInput = document.getElementById('adminNameInput')?.value || '';
+      const idInput = normalizeDigits(document.getElementById('adminIdInput')?.value || '').replace(/\D/g, '');
+      const errBox = document.getElementById('adminLoginError');
+
+      const nameOk = normalizeAdminName(nameInput) === normalizeAdminName(ADMIN_REQUIRED_NAME);
+      const idOk = idInput === ADMIN_REQUIRED_ID;
+
+      if (nameOk && idOk) {
+        sessionStorage.setItem(ADMIN_AUTH_KEY, '1');
+        if (errBox) errBox.classList.add('hidden');
+        document.documentElement.classList.remove('admin-locked');
+        renderAll();
+        showToast('مرحباً بك أستاذ عمر أبا الخيل، تم تسجيل الدخول بنجاح.', 'success');
+      } else {
+        if (errBox) errBox.classList.remove('hidden');
+      }
+    }
+
+    function logoutAdmin() {
+      sessionStorage.removeItem(ADMIN_AUTH_KEY);
+      document.documentElement.classList.add('admin-locked');
+      const nameEl = document.getElementById('adminNameInput');
+      const idEl = document.getElementById('adminIdInput');
+      const errBox = document.getElementById('adminLoginError');
+      if (nameEl) nameEl.value = '';
+      if (idEl) idEl.value = '';
+      if (errBox) errBox.classList.add('hidden');
+      showToast('تم تسجيل الخروج وقفل لوحة المسؤول.', 'info');
+    }
+
     // قراءة معاملات الرابط لاكتشاف وضع مشاركة المعلم المستقل (?view=teacher&id=...)
     const urlParams = new URLSearchParams(window.location.search);
     const isTeacherPublicMode = urlParams.get('view') === 'teacher' && !!urlParams.get('id');
@@ -1164,7 +1268,6 @@
 
     let pendingImports = [];
     let reportState = { period: 'all', type: 'summary', month: '' };
-    let cloudSyncTimer = null;
     let isApplyingRemoteState = false;
 
     function updateCloudBadge(status, text) {
@@ -1399,7 +1502,6 @@
       return map;
     }
 
-    // عرض صفحة المعلم المستقلة للمشاركة عبر الرابط ?view=teacher&id=XXXX
     function renderPublicTeacherPage(teacherId) {
       const appShell = document.getElementById('appShell');
       const pubView = document.getElementById('teacherPublicView');
@@ -1411,10 +1513,8 @@
 
       const cleanTargetId = normalizeDigits(teacherId || '').replace(/\D/g, '');
       const cumMap = buildCumulativeMap();
-      // بحث مرن عن المعلم حتى لو كان مخفياً من الجدول الرئيسي أو مختلفاً في التنسيق
       let entry = cumMap[`id_${cleanTargetId}`] || Object.values(cumMap).find((item) => normalizeDigits(item.id || '').replace(/\D/g, '') === cleanTargetId);
 
-      // إذا لم يوجد في الخريطة (بسبب الحجب مثلاً) نبحث مباشرة في جميع الأيام المحفوظة
       if (!entry && cleanTargetId) {
         const allDays = Object.keys(state.days || {}).sort();
         const fallbackEntry = { key: `id_${cleanTargetId}`, serial: 0, name: '', id: cleanTargetId, daysTotal: 0, presentDays: 0, absentDays: 0, leaveDays: 0, lateDays: 0, earlyDays: 0, permDays: 0, totalLateMin: 0, totalEarlyMin: 0, totalPermMin: 0, totalEffectiveMin: 0, totalActualWorkMin: 0, history: [] };
@@ -1484,7 +1584,6 @@
       }
     }
 
-    // بناء محتوى بطاقة المعلم التفصيلية (مطابقة للتصميم المرفق مع الخط الزمني والسجل اليومي)
     function buildTeacherCardHTML(entry) {
       const threshold = Math.max(60, state.settings.deductThresholdMins || 420);
       const pct = Math.min(100, Math.round((entry.totalEffectiveMin / threshold) * 100));
@@ -1494,7 +1593,6 @@
       const latestHist = entry.history[entry.history.length - 1];
       let timelineHtml = '';
       if (latestHist && latestHist.rec.status === 'present') {
-        const lr = latestHist.rec;
         const lm = latestHist.metrics;
         const shiftStart = lm.shiftStartMin;
         const shiftEnd = lm.shiftEndMin;
@@ -1529,7 +1627,6 @@
         `;
       }
 
-      // تجميع السجل اليومي حسب الشهر ثم الأسبوع (الأحدث أولاً) لمنع طول الصفحة
       const monthNamesAr = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
       const monthsMap = {};
       const sortedHist = entry.history.slice().sort((a, b) => (b.dayKey || '').localeCompare(a.dayKey || ''));
@@ -1543,16 +1640,13 @@
         let weekTitle = 'الأسبوع الأول';
         if (!isNaN(dt.getTime())) {
           monthTitle = `${monthNamesAr[dt.getMonth()]} ${dt.getFullYear()}`;
-          // حساب بداية الأسبوع السعودي (الأحد)
-          const dayOfWeek = dt.getDay(); // 0 = الأحد
+          const dayOfWeek = dt.getDay();
           const sun = new Date(dt);
           sun.setDate(dt.getDate() - dayOfWeek);
           const thu = new Date(sun);
           thu.setDate(sun.getDate() + 4);
           weekKey = sun.toISOString().slice(0, 10);
-          const sunD = `${sun.getDate()}/${sun.getMonth() + 1}`;
-          const thuD = `${thu.getDate()}/${thu.getMonth() + 1}`;
-          weekTitle = `أسبوع (${sunD} — ${thuD})`;
+          weekTitle = `أسبوع (${sun.getDate()}/${sun.getMonth() + 1} — ${thu.getDate()}/${thu.getMonth() + 1})`;
         }
 
         if (!monthsMap[mKey]) {
@@ -1772,9 +1866,6 @@
       showToast('تم تصدير التقرير إلى Excel (CSV) بنجاح.', 'success');
     }
 
-    // =========================================================================
-    // دوال مركز التقارير والتحليلات الشامل
-    // =========================================================================
     function openReportsCenter() {
       closeAllDropdowns();
       populateReportMonths();
@@ -1965,7 +2056,6 @@
       bodyEl.innerHTML = `<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">${cards}</div>`;
     }
 
-    // حساب إحصائيات اليوم المحدد لبطاقات المؤشرات الرئيسية والتقارير
     function calculateDayStats(day) {
       if (!day || !Array.isArray(day.records)) {
         return { total: 0, present: 0, absent: 0, absentPure: 0, leaveCount: 0, lateCount: 0, lateMins: 0, earlyCount: 0, earlyMins: 0, permCount: 0, permMins: 0, grandMins: 0 };
@@ -1993,7 +2083,6 @@
       return { total, present, absent: absentPure + leaveCount, absentPure, leaveCount, lateCount, lateMins, earlyCount, earlyMins, permCount, permMins, grandMins };
     }
 
-    // تحديث مظهر أزرار التصفية السريعة
     function renderFilterPills() {
       document.querySelectorAll('.filter-pill').forEach((btn) => {
         const active = btn.dataset.filter === state.filter;
@@ -2003,7 +2092,6 @@
       });
     }
 
-    // رسم الجدول الرئيسي (يومي أو تراكمي)
     function renderTable() {
       const thead = document.getElementById('tableHead');
       const tbody = document.getElementById('tableBody');
@@ -2043,10 +2131,14 @@
       }
     }
 
-    // تحديث الواجهة بالكامل (أو صفحة المعلم المستقلة في وضع المشاركة)
     function renderAll() {
       if (isTeacherPublicMode) {
         renderPublicTeacherPage(publicTeacherId);
+        return;
+      }
+
+      if (!isAdminAuthenticated()) {
+        document.documentElement.classList.add('admin-locked');
         return;
       }
 
@@ -2062,7 +2154,6 @@
       const day = state.days[state.activeDayKey];
       const shift = getOfficialShift(day);
 
-      // تحديث الهيدر ومعلومات الدوام
       const shiftBadge = document.getElementById('shiftBadgeHeader');
       if (shiftBadge) shiftBadge.innerHTML = `الدوام: <span class="tabular-nums">${shift.start} - ${shift.end}</span>`;
       const schoolEl = document.getElementById('headerSchoolName');
@@ -2070,7 +2161,6 @@
       const dateEl = document.getElementById('headerDateLabel');
       if (dateEl) dateEl.textContent = day.label || day.dayKey;
 
-      // تحديث شريط الإعدادات أسفل البحث
       const infoShift = document.getElementById('infoShiftMode');
       if (infoShift) infoShift.textContent = `${state.settings.calcMode === 'pdf_first' ? 'مطابق لـ PDF' : 'تلقائي دقيق'} (${shift.start} - ${shift.end})`;
       const infoPerm = document.getElementById('infoPermMode');
@@ -2083,7 +2173,6 @@
         infoDeduct.textContent = `${Math.round((dm / 60) * 10) / 10} ساعات (${dm} د)`;
       }
 
-      // تحديث قائمة اختيار الأيام
       const daySel = document.getElementById('daySelector');
       if (daySel) {
         daySel.innerHTML = Object.keys(state.days).sort().reverse().map((dk) => {
@@ -2104,7 +2193,6 @@
       const srcBtn = document.getElementById('viewSourcePdfBtn');
       if (srcBtn) srcBtn.classList.toggle('hidden', !(day && Array.isArray(day.sourcePageImages) && day.sourcePageImages.length > 0));
 
-      // تحديث بطاقات المؤشرات الرئيسية (KPIs)
       if (state.viewMode === 'cumulative') {
         const cumList = Object.values(buildCumulativeMap());
         const totalPresentDays = cumList.reduce((s, x) => s + x.presentDays, 0);
@@ -2426,7 +2514,6 @@
       }).join('');
     }
 
-    // دوال التفاعل السريع
     function onSelectDay(dk) { if (!state.days[dk]) return; state.activeDayKey = dk; state.viewMode = 'daily'; saveState(); renderAll(); }
     function toggleViewMode() { state.viewMode = state.viewMode === 'daily' ? 'cumulative' : 'daily'; renderAll(); }
     function setFilter(f) { state.filter = f; renderFilterPills(); renderTable(); }
@@ -2563,33 +2650,6 @@
       });
     }
 
-    // بطاقة المعلم التفصيلية
-    function quickShareTeacher(rowId) {
-      const day = state.days[state.activeDayKey];
-      const rec = findRowById(rowId);
-      if (!day || !rec) return;
-      const m = computeRecordMetrics(rec, day);
-      const cum = buildCumulativeMap()[getTeacherIdentityKey(rec)] || { totalLateMin: 0, totalEarlyMin: 0, totalEffectiveMin: 0, permDays: 0, totalPermMin: 0 };
-      const lines = [
-        `📊 *تقرير حضور وانضباط معلم — نظام حضوري*`,
-        `👤 الاسم: ${rec.name}`,
-        `🪪 الهوية: ${rec.id || '-'}`,
-        `🏫 المدرسة: ${day.schoolName || state.settings.defaultSchool}`,
-        `📅 اليوم: ${day.label}`,
-        `────────────────`,
-        rec.status === 'present'
-          ? `✅ الحالة: حاضر\n⏰ الحضور: ${rec.checkIn || '-'} | الانصراف: ${rec.checkOut || '-'}\n⏱️ التأخر اليوم: ${minsToHHMM(m.lateMin)}\n🚪 الانصراف المبكر اليوم: ${minsToHHMM(m.earlyMin)}${rec.hasPermission ? `\n📝 الاستئذان: ${rec.permType || 'مسجل'}${m.permMin ? ` (${minsToHHMM(m.permMin)})` : ''}` : ''}`
-          : `🚫 الحالة: ${rec.leaveLabel || (rec.status === 'absent' ? 'غياب' : 'إجازة')}`,
-        `────────────────`,
-        `🧮 *التراكمي (كل الأيام):*`,
-        `تأخر: ${minsToHHMM(cum.totalLateMin)} | مبكر: ${minsToHHMM(cum.totalEarlyMin)} | المجموع: ${minsToHHMM(cum.totalEffectiveMin)}`,
-        ...(rec.id ? [`🔗 *رابط صفحة المعلم:*`, buildTeacherShareUrl(rec.id)] : []),
-        `────────────────`,
-        OFFICIAL_FOOTER_TEXT,
-      ];
-      copyText(lines.join('\n'), `تم نسخ تقرير «${rec.name}» مع رابط صفحته للمشاركة عبر واتساب!`);
-    }
-
     function openDetailModal(rowId) { const rec = findRowById(rowId); if (rec) openDetailByKey(getTeacherIdentityKey(rec)); }
 
     function openDetailByKey(identityKey) {
@@ -2636,7 +2696,6 @@
       openModal('detailModal');
     }
 
-    // الإعدادات وإضافة معلم
     function openSettingsModal() {
       closeAllDropdowns();
       document.getElementById('setShiftStart').value = state.settings.shiftStart;
@@ -2699,7 +2758,6 @@
       });
     }
 
-    // نسخ واتساب مع التذييل الرسمي
     function copyReportText(kind) {
       closeAllDropdowns();
       const day = state.days[state.activeDayKey];
@@ -2739,7 +2797,6 @@
       copyText(lines.join('\n'), 'تم النسخ مع التذييل الرسمي!');
     }
 
-    // قراءة PDF
     function openUploadModal(tab = 'pdf') {
       closeAllDropdowns(); pendingImports = [];
       document.getElementById('parsedPreviewArea').classList.add('hidden');
@@ -2754,467 +2811,366 @@
       document.getElementById('tabPasteBtn').className = tab === 'paste' ? 'upload-tab rounded-t-xl bg-white border border-b-0 border-slate-200 px-4 py-2.5 text-xs sm:text-sm font-bold text-huduri-800 cursor-pointer' : 'upload-tab rounded-t-xl px-4 py-2.5 text-xs sm:text-sm font-bold text-slate-500 cursor-pointer';
     }
 
-    async function parseHuduriPdfFile(file, onProgress) {
-      if (!window.pdfjsLib) throw new Error('مكتبة PDF.js غير محملة.');
-      const buffer = await file.arrayBuffer();
-      const pdf = await window.pdfjsLib.getDocument({ data: buffer }).promise;
-      const numPages = pdf.numPages;
-      const allRows = [];
-      const pageImages = [];
-      let fullTextHeader = '';
-
-      for (let p = 1; p <= numPages; p++) {
-        if (onProgress) onProgress(Math.round(((p - 1) / numPages) * 100), `جارٍ قراءة الصفحة ${p} من ${numPages}...`);
-        const page = await pdf.getPage(p);
-        const textContent = await page.getTextContent();
-        const items = textContent.items.map((it) => ({
-          str: normalizeArabic(it.str),
-          x: Math.round(it.transform[4]),
-          y: Math.round(it.transform[5]),
-          w: Math.round(it.width || 0),
-        })).filter((it) => it.str.length > 0);
-
-        try {
-          const vp = page.getViewport({ scale: 1.0 });
-          const canvas = document.createElement('canvas');
-          canvas.width = vp.width;
-          canvas.height = vp.height;
-          await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
-          pageImages.push(canvas.toDataURL('image/jpeg', 0.65));
-        } catch (_) {}
-
-        const rowsMap = new Map();
-        for (const it of items) {
-          let foundY = null;
-          for (const ky of rowsMap.keys()) {
-            if (Math.abs(ky - it.y) <= 7) { foundY = ky; break; }
-          }
-          if (foundY === null) { foundY = it.y; rowsMap.set(foundY, []); }
-          rowsMap.get(foundY).push(it);
-        }
-
-        const sortedYs = Array.from(rowsMap.keys()).sort((a, b) => b - a);
-        for (const ky of sortedYs) {
-          const rowItems = rowsMap.get(ky).sort((a, b) => b.x - a.x);
-          const lineText = rowItems.map((i) => i.str).join(' ');
-          if (p === 1 && !fullTextHeader.includes(lineText) && fullTextHeader.length < 1500) {
-            fullTextHeader += lineText + ' ';
-          }
-          allRows.push({ page: p, y: ky, items: rowItems, text: lineText });
-        }
-      }
-
-      const metaSrc = normalizeArabic(file.name + ' ' + fullTextHeader);
-      let dayKey = '';
-      const isoMatch = metaSrc.match(/(20\d{2})[-_/](\d{1,2})[-_/](\d{1,2})/);
-      if (isoMatch) {
-        dayKey = `${isoMatch[1]}-${String(isoMatch[2]).padStart(2, '0')}-${String(isoMatch[3]).padStart(2, '0')}`;
-      } else {
-        const dmyMatch = metaSrc.match(/(\d{1,2})[-_/](\d{1,2})[-_/](20\d{2})/);
-        if (dmyMatch) dayKey = `${dmyMatch[3]}-${String(dmyMatch[2]).padStart(2, '0')}-${String(dmyMatch[1]).padStart(2, '0')}`;
-      }
-      if (!dayKey) {
-        const today = new Date();
-        dayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-      }
-
-      const knownNamesById = {};
-      Object.values(state.days || {}).forEach((d) => {
-        (d.records || []).forEach((rec) => {
-          const cid = normalizeDigits(rec.id || '').replace(/\D/g, '');
-          if (cid && rec.name && !/^معلم \d+/.test(rec.name) && rec.name.length >= 5) {
-            knownNamesById[cid] = rec.name;
-          }
-        });
-      });
-
-      const records = [];
-      let serial = 1;
-
-      for (const r of allRows) {
-        const idMatch = r.text.match(/\b([12]\d{9})\b/);
-        if (!idMatch) continue;
-        const nid = idMatch[1];
-        const times = (r.text.match(/\b\d{1,2}:\d{2}\b/g) || []).map((t) => {
-          const m = timeToMins(t);
-          return m !== null ? minsToHHMM(m) : null;
-        }).filter(Boolean);
-        const isAbsent = /غياب|غائب/.test(r.text);
-        const isLeave = /اجازة|إجازة|مرضية|اضطرارية/.test(r.text);
-        const hasPerm = /شخصي|طارئ|استئذان/.test(r.text);
-
-        const rawName = r.text
-          .replace(nid, '')
-          .replace(/\b\d{1,2}:\d{2}\b/g, '')
-          .replace(/غياب|غائب|اجازة|إجازة|سنوية|مرضية|اضطرارية|شخصي|طارئ|استئذان|حاضر|منصرف|تأخر|مبكر/g, '')
-          .replace(/\d+/g, '')
-          .replace(/[^\u0600-\u06FF\s]/g, ' ')
-          .replace(/\s+/g, ' ')
-          .trim();
-
-        const finalName = knownNamesById[nid] || rawName || `معلم ${nid}`;
-        const status = times.length > 0 ? 'present' : (isLeave ? 'leave' : (isAbsent ? 'absent' : 'present'));
-        let checkIn = '', checkOut = '', pdfLate = 0, pdfEarly = 0;
-
-        if (status === 'present') {
-          if (times.length === 1) {
-            checkIn = times[0];
-          } else if (times.length === 2) {
-            checkIn = times[0];
-            checkOut = normalizeCheckOut24(times[1]);
-          } else if (times.length >= 3) {
-            checkIn = times[0];
-            const secondMin = timeToMins(times[1]);
-            if (secondMin !== null && secondMin < 300) {
-              pdfLate = secondMin;
-              checkOut = times[2] ? normalizeCheckOut24(times[2]) : '';
-              if (times[3]) pdfEarly = timeToMins(times[3]) || 0;
-            } else {
-              checkOut = normalizeCheckOut24(times[1]);
-              pdfLate = timeToMins(times[2]) || 0;
-              if (times[3]) pdfEarly = timeToMins(times[3]) || 0;
-            }
-          }
-        }
-
-        records.push({
-          rowId: `pdf_${nid}_${serial}_${Date.now()}`,
-          serial: serial++,
-          name: finalName,
-          id: nid,
-          status,
-          checkIn,
-          checkOut,
-          pdfLate,
-          pdfEarly,
-          schoolIn: state.settings.defaultSchool,
-          schoolOut: state.settings.defaultSchool,
-          leaveLabel: hasPerm ? 'شخصي - طارئ' : (isLeave ? 'اجازة سنوية' : (isAbsent ? 'غياب' : '')),
-          hasPermission: status === 'present' && hasPerm,
-          permType: status === 'present' && hasPerm ? 'شخصي - طارئ' : '',
-          permFrom: '',
-          permTo: '',
-          permMinsOverride: null,
-          permIsMidday: false,
-          notes: '',
-        });
-      }
-
-      if (onProgress) onProgress(100, `تمت قراءة ${numPages} صفحات واستخراج ${records.length} معلم بنجاح.`);
-
-      return {
-        dayKey,
-        label: file.name.replace(/\.pdf$/i, ''),
-        schoolName: state.settings.defaultSchool,
-        sourceFile: file.name,
-        shiftStart: state.settings.shiftStart,
-        shiftEnd: state.settings.shiftEnd,
-        pdfStats: null,
-        sourcePageImages: pageImages,
-        records,
-      };
-    }
-
     async function handlePdfFilesSelected(event) {
-      const files = Array.from(event.target.files || []);
-      if (!files.length) return;
-      await processPdfFileList(files);
+      const files = Array.from(event.target.files || []).filter((f) => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf'));
       event.target.value = '';
-    }
-
-    async function processPdfFileList(files) {
-      const wrap = document.getElementById('pdfProgressWrap');
-      const bar = document.getElementById('pdfProgressBar');
-      const pctEl = document.getElementById('pdfProgressPct');
-      const lbl = document.getElementById('pdfProgressLabel');
-      const area = document.getElementById('parsedPreviewArea');
-      wrap.classList.remove('hidden');
-      area.classList.add('hidden');
-      pendingImports = [];
-
-      for (let i = 0; i < files.length; i++) {
-        const f = files[i];
-        try {
-          const parsed = await parseHuduriPdfFile(f, (pct, msg) => {
-            bar.style.width = `${pct}%`;
-            pctEl.textContent = `${pct}%`;
-            lbl.textContent = `[${i + 1}/${files.length}] ${msg}`;
-          });
-          if (parsed.records.length > 0) {
-            pendingImports.push(parsed);
-          } else {
-            showToast(`لم يتم العثور على أرقام هوية (10 أرقام) في الملف: ${f.name}`, 'warning');
-          }
-        } catch (err) {
-          console.error(err);
-          showToast(`تعذر قراءة الملف ${f.name}: ${err.message}`, 'error');
-        }
-      }
-
-      if (pendingImports.length > 0) {
-        document.getElementById('confirmImportBtn').disabled = false;
-        area.classList.remove('hidden');
-        area.innerHTML = pendingImports.map((imp) => `
-          <div class="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 space-y-2">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="text-xs font-bold text-emerald-900">✅ ${escapeHtml(imp.label)}</div>
-              <span class="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold text-emerald-800 border border-emerald-200">${imp.records.length} معلم</span>
-            </div>
-            <div class="text-[11px] text-emerald-800">التاريخ المستخرج: <strong class="tabular-nums">${escapeHtml(imp.dayKey)}</strong> | الصور الأصلية المحفوظة للمراجعة: <strong>${(imp.sourcePageImages || []).length}</strong></div>
-          </div>
-        `).join('');
-        showToast(`تم تجهيز ${pendingImports.length} ملف للاستيراد. اضغط «اعتماد وحفظ في الأرشيف».`, 'success');
-      }
-    }
-
-    function handlePasteAnalyze() {
-      const raw = document.getElementById('pasteRawText').value;
-      if (!raw.trim()) { showToast('الصق نص التقرير أولاً.', 'warning'); return; }
-      const lines = raw.split(/\r?\n/).map(normalizeArabic).filter(Boolean);
-      const records = [];
-      let serial = 1;
-      for (const line of lines) {
-        const idM = line.match(/\b([12]\d{9})\b/);
-        if (!idM) continue;
-        const times = line.match(/\b\d{1,2}:\d{2}\b/g) || [];
-        const isAbsent = /غياب|غائب/.test(line);
-        const isLeave = /اجازة|إجازة/.test(line);
-        const hasPerm = /شخصي|طارئ|استئذان/.test(line);
-        records.push({
-          rowId: `paste_${idM[1]}_${serial}`, serial: serial++,
-          name: line.replace(idM[1], '').replace(/\b\d{1,2}:\d{2}\b/g, '').replace(/\d+/g, '').trim() || `معلم ${idM[1]}`,
-          id: idM[1],
-          status: times.length > 0 ? 'present' : (isLeave ? 'leave' : (isAbsent ? 'absent' : 'present')),
-          checkIn: times[0] ? minsToHHMM(timeToMins(times[0])) : '',
-          checkOut: times[1] ? normalizeCheckOut24(times[1]) : '',
-          pdfLate: 0, pdfEarly: 0,
-          schoolIn: state.settings.defaultSchool, schoolOut: state.settings.defaultSchool,
-          leaveLabel: hasPerm ? 'شخصي - طارئ' : (isLeave ? 'اجازة سنوية' : (isAbsent ? 'غياب' : '')),
-          hasPermission: hasPerm && times.length > 0, permType: hasPerm ? 'شخصي - طارئ' : '',
-          permFrom: '', permTo: '', permMinsOverride: null, permIsMidday: false, notes: '',
-        });
-      }
-      if (!records.length) { showToast('لم يتم العثور على أرقام هوية في النص.', 'warning'); return; }
-      const today = new Date();
-      const dayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-      pendingImports = [{
-        dayKey, label: `تقرير ملصوق (${dayKey})`, schoolName: state.settings.defaultSchool,
-        sourceFile: 'نص ملصوق', shiftStart: state.settings.shiftStart, shiftEnd: state.settings.shiftEnd,
-        pdfStats: null, records,
-      }];
-      document.getElementById('confirmImportBtn').disabled = false;
-      const area = document.getElementById('parsedPreviewArea');
-      area.classList.remove('hidden');
-      area.innerHTML = `<div class="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 text-xs font-bold text-emerald-900">✅ تم استخراج ${records.length} معلم من النص الملصوق.</div>`;
-    }
-
-    function commitImportedDays() {
-      if (!pendingImports.length) return;
-      const overwrite = document.getElementById('overwriteDayCheck').checked;
-      let added = 0;
-      for (const imp of pendingImports) {
-        if (!state.days[imp.dayKey] || overwrite) {
-          state.days[imp.dayKey] = imp;
-          state.activeDayKey = imp.dayKey;
-          added++;
-        }
-      }
-      pendingImports = [];
-      saveState(); closeModal('uploadModal'); state.viewMode = 'daily'; renderAll();
-      showToast(`تم حفظ ${added} يوم في الأرشيف بنجاح.`, 'success');
+      if (!files.length) return;
+      await processPdfFiles(files);
     }
 
     function showOriginalPdfPages() {
       const day = state.days[state.activeDayKey];
       if (!day || !Array.isArray(day.sourcePageImages) || !day.sourcePageImages.length) {
-        showToast('لا توجد صور محفوظة لهذا اليوم.', 'info'); return;
+        showToast('لا توجد صور محفوظة لملف PDF الخاص بهذا اليوم.', 'info'); return;
       }
-      const win = window.open('', '_blank');
-      if (!win) { showToast('يرجى السماح بالنوافذ المنبثقة لعرض الصور.', 'warning'); return; }
-      win.document.write(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><title>صور التقرير الأصلي</title></head><body style="margin:0;padding:16px;background:#f1f5f9;text-align:center;">${day.sourcePageImages.map((src, i) => `<div style="margin-bottom:16px;"><div style="font-family:Tahoma;margin-bottom:6px;font-weight:bold;">صفحة ${i + 1}</div><img src="${src}" style="max-width:100%;border-radius:8px;box-shadow:0 4px 12px rgba(0,0,0,0.15);" /></div>`).join('')}</body></html>`);
-      win.document.close();
+      let modal = document.getElementById('pdfImagesModal');
+      if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'pdfImagesModal';
+        modal.className = 'fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/75 backdrop-blur-sm p-3 sm:p-5 no-print';
+        modal.innerHTML = `<div class="w-full max-w-5xl max-h-[92vh] flex flex-col rounded-3xl bg-white shadow-2xl overflow-hidden"><div class="huduri-header-gradient px-5 py-4 text-white flex items-center justify-between"><div><h2 class="text-base font-bold">صور صفحات تقرير PDF الأصلي</h2><p id="pdfImagesModalSub" class="text-xs text-emerald-100"></p></div><button onclick="closeModal('pdfImagesModal')" class="rounded-xl bg-white/15 hover:bg-white/25 p-2 cursor-pointer">✕</button></div><div id="pdfImagesModalBody" class="flex-1 overflow-y-auto p-4 bg-slate-100 space-y-4"></div></div>`;
+        document.body.appendChild(modal);
+      }
+      document.getElementById('pdfImagesModalSub').textContent = `${day.label} • ${day.sourcePageImages.length} صفحة`;
+      document.getElementById('pdfImagesModalBody').innerHTML = day.sourcePageImages.map((src, i) => `<div class="rounded-2xl bg-white p-2 shadow border border-slate-200"><div class="text-xs font-bold text-slate-600 px-2 pb-1">صفحة ${i + 1}</div><img src="${src}" class="w-full h-auto rounded-xl border border-slate-200" /></div>`).join('');
+      openModal('pdfImagesModal');
     }
 
-    // نسخ احتياطي JSON
+    async function processPdfFiles(files) {
+      if (!window.pdfjsLib) { showToast('مكتبة PDF.js غير محملة.', 'error'); return; }
+      const wrap = document.getElementById('pdfProgressWrap'), bar = document.getElementById('pdfProgressBar'), lbl = document.getElementById('pdfProgressLabel'), pctEl = document.getElementById('pdfProgressPct');
+      wrap.classList.remove('hidden'); pendingImports = [];
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        lbl.textContent = `جارٍ قراءة وتحليل الملف (${i + 1}/${files.length}): ${file.name}`;
+        try {
+          const parsed = await parseHuduriPdfFile(file, (p) => { const total = Math.round(((i + p) / files.length) * 100); bar.style.width = `${total}%`; pctEl.textContent = `${total}%`; });
+          if (parsed && parsed.records && parsed.records.length > 0) pendingImports.push(parsed);
+        } catch (err) {
+          showToast(`تعذر قراءة الملف «${file.name}»`, 'error');
+        }
+      }
+      bar.style.width = '100%'; pctEl.textContent = '100%';
+      lbl.textContent = `اكتمل التحليل: تم استخراج ${pendingImports.length} يوم.`;
+      renderParsedPreview();
+    }
+
+    function detectTimeFromText(t) {
+      const m = normalizeDigits(t).match(/(\d{1,2}):(\d{2})/);
+      if (!m) return null;
+      return `${String(parseInt(m[1], 10)).padStart(2, '0')}:${m[2]}`;
+    }
+
+    function parseDurationToMinutes(text) {
+      const clean = normalizeDigits(text).trim();
+      const m = clean.match(/(\d{1,2}):(\d{2})/);
+      if (!m) return 0;
+      return parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+    }
+
+    function isLikelyDurationStr(text) {
+      return /^0?\d{1,2}:\d{2}$/.test(normalizeDigits(text).trim());
+    }
+
+    function extractDateMetadataFromText(fullText, fileName) {
+      const norm = normalizeArabic(fullText + ' ' + fileName);
+      const monthsMap = { 'يناير': 1, 'فبراير': 2, 'مارس': 3, 'أبريل': 4, 'ابريل': 4, 'مايو': 5, 'يونيو': 6, 'يوليو': 7, 'أغسطس': 8, 'اغسطس': 8, 'سبتمبر': 9, 'أكتوبر': 10, 'اكتوبر': 10, 'نوفمبر': 11, 'ديسمبر': 12 };
+      let dayKey = '', label = '';
+      const gregMatch = norm.match(/(\d{1,2})\s+(يناير|فبراير|مارس|أبريل|ابريل|مايو|يونيو|يوليو|أغسطس|اغسطس|سبتمبر|أكتوبر|اكتوبر|نوفمبر|ديسمبر)\s+(\d{4})/);
+      if (gregMatch) {
+        const d = String(parseInt(gregMatch[1], 10)).padStart(2, '0'), mo = String(monthsMap[gregMatch[2]]).padStart(2, '0'), y = gregMatch[3];
+        dayKey = `${y}-${mo}-${d}`;
+      }
+      if (!dayKey) {
+        const dNum = norm.match(/(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+        if (dNum) dayKey = `${dNum[1]}-${String(parseInt(dNum[2], 10)).padStart(2, '0')}-${String(parseInt(dNum[3], 10)).padStart(2, '0')}`;
+      }
+      const hijriMatch = norm.match(/(الأحد|الاحد|الإثنين|الاثنين|الثلاثاء|الأربعاء|الاربعاء|الخميس|الجمعة|السبت)?[,،\s]*(\d{1,2}\s+(?:محرم|صفر|ربيع الأول|ربيع الآخر|ربيع الثاني|جمادى الأولى|جمادى الآخرة|جمادى الثاني|رجب|شعبان|رمضان|شوال|ذو القعدة|ذو الحجة)\s+\d{4}\s*هـ?)/);
+      if (hijriMatch) label = `${hijriMatch[1] ? hijriMatch[1] + '، ' : ''}${hijriMatch[2].trim()}${gregMatch ? ` (${gregMatch[0]} م)` : ''}`;
+      if (!dayKey) { const now = new Date(); dayKey = now.toISOString().slice(0, 10); }
+      if (!label) label = gregMatch ? `${gregMatch[0]} م` : fileName.replace(/\.pdf$/i, '');
+      return { dayKey, label };
+    }
+
+    async function renderPdfPageToDataUrl(page, maxWidth = 1000) {
+      const vp = page.getViewport({ scale: 1 });
+      const scale = Math.min(1.5, maxWidth / Math.max(1, vp.width));
+      const viewport = page.getViewport({ scale });
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(viewport.width); canvas.height = Math.round(viewport.height);
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      await page.render({ canvasContext: ctx, viewport }).promise;
+      return canvas.toDataURL('image/jpeg', 0.72);
+    }
+
+    function detectHuduriColumnBounds(rows, pageWidth) {
+      const bounds = { checkIn: pageWidth * 0.25, checkOut: pageWidth * 0.42, late: pageWidth * 0.56, early: pageWidth * 0.69, name: pageWidth * 0.85 };
+      for (const row of rows) {
+        const joined = normalizeArabic(row.items.map((x) => x.str).join(' '));
+        if ((joined.includes('الحضور') || joined.includes('حضور')) && (joined.includes('الانصراف') || joined.includes('المبكر') || joined.includes('التاخر') || joined.includes('التأخر'))) {
+          for (const it of row.items) {
+            const t = normalizeArabic(it.str);
+            if (t.includes('المبكر') || t.includes('مبكر')) bounds.early = it.x;
+            else if (t.includes('تاخر') || t.includes('تأخر')) bounds.late = it.x;
+            else if (t.includes('انصراف')) bounds.checkOut = it.x;
+            else if (t.includes('حضور')) bounds.checkIn = it.x;
+            else if (t.includes('الاسم') || t.includes('الموظف')) bounds.name = it.x;
+          }
+          break;
+        }
+      }
+      return bounds;
+    }
+
+    async function parseHuduriPdfFile(file, onProgress) {
+      const arrayBuffer = await file.arrayBuffer();
+      const pdf = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+      let fullText = '', allRecords = [], schoolName = state.settings.defaultSchool, sourcePageImages = [];
+
+      for (let p = 1; p <= pdf.numPages; p++) {
+        onProgress(p / (pdf.numPages + 0.5));
+        const page = await pdf.getPage(p);
+        const vp = page.getViewport({ scale: 1 });
+        try { sourcePageImages.push(await renderPdfPageToDataUrl(page, 950)); } catch (_) {}
+
+        const content = await page.getTextContent({ normalizeWhitespace: true, includeMarkedContent: false });
+        const items = content.items.map((it) => ({
+          str: (it.str || '').trim(),
+          x: Math.round(it.transform[4]),
+          y: Math.round(it.transform[5]),
+          w: Math.round(it.width || 0),
+        })).filter((it) => it.str.length > 0);
+
+        fullText += ' ' + items.map((x) => x.str).join(' ');
+
+        const rows = [];
+        for (const it of items) {
+          let row = rows.find((r) => Math.abs(r.y - it.y) <= 8);
+          if (!row) { row = { y: it.y, items: [] }; rows.push(row); }
+          row.items.push(it);
+        }
+        rows.sort((a, b) => b.y - a.y);
+        for (const r of rows) r.items.sort((a, b) => b.x - a.x);
+
+        const colBounds = detectHuduriColumnBounds(rows, vp.width);
+        const idEntries = [];
+        for (let ri = 0; ri < rows.length; ri++) {
+          const idItem = rows[ri].items.find((it) => /\b1\d{9}\b/.test(normalizeDigits(it.str)));
+          if (idItem) {
+            const idMatch = normalizeDigits(idItem.str).match(/\b(1\d{9})\b/);
+            if (idMatch) idEntries.push({ ri, y: rows[ri].y, id: idMatch[1] });
+          }
+        }
+
+        for (let k = 0; k < idEntries.length; k++) {
+          const entry = idEntries[k];
+          const prevY = k > 0 ? idEntries[k - 1].y : entry.y + 38;
+          const nextY = k < idEntries.length - 1 ? idEntries[k + 1].y : entry.y - 38;
+          const topBound = Math.min(entry.y + 30, (entry.y + prevY) / 2 + 2);
+          const bottomBound = Math.max(entry.y - 30, (entry.y + nextY) / 2 - 2);
+          const blockItems = items.filter((it) => it.y <= topBound && it.y >= bottomBound);
+          const blockText = normalizeArabic(blockItems.map((it) => it.str).join(' '));
+          const rowLine = rows[entry.ri];
+          const nameCandidates = rowLine.items.filter((it) => /[\u0600-\u06FF]{2,}/.test(it.str) && !/غياب|اجازة|إجازة|شخصي|طارئ|مهمة|مرضية|اضطرارية/.test(normalizeArabic(it.str)));
+          let name = nameCandidates.map((x) => x.str).join(' ').replace(/\s+/g, ' ').trim() || `معلم (${entry.id})`;
+          const isLeave = /اجازة|إجازة|سنوية|مرضية|اضطرارية/.test(blockText);
+          const isAbsent = !isLeave && /غياب|غائب/.test(blockText);
+          const hasPerm = /شخصي|طارئ|استئذان/.test(blockText);
+
+          let checkIn = '', checkOut = '', pdfLate = 0, pdfEarly = 0, status = 'present', leaveLabel = '';
+          if (isLeave) {
+            status = 'leave'; leaveLabel = /مرضية/.test(blockText) ? 'اجازة مرضية' : (/اضطرارية/.test(blockText) ? 'اجازة اضطرارية' : 'اجازة سنوية');
+          } else if (isAbsent) {
+            status = 'absent'; leaveLabel = 'غياب';
+          } else {
+            const timeTokens = blockItems.map((it) => ({ ...it, t: detectTimeFromText(it.str) })).filter((it) => it.t !== null).sort((a, b) => a.x - b.x);
+            if (timeTokens.length >= 2) {
+              const clockCandidates = [];
+              const durCandidates = [];
+              for (const tk of timeTokens) {
+                const m = timeToMins(tk.t);
+                const isClockRange = m >= 300 && m <= 1080;
+                const isZeroOrShortDur = m <= 240 && tk.x > colBounds.checkOut;
+                if (isZeroOrShortDur && isLikelyDurationStr(tk.t)) durCandidates.push(tk);
+                else if (isClockRange) clockCandidates.push(tk);
+                else durCandidates.push(tk);
+              }
+              if (clockCandidates.length >= 2) {
+                const byMins = clockCandidates.slice().sort((a, b) => timeToMins(a.t) - timeToMins(b.t));
+                checkIn = byMins[0].t; checkOut = normalizeCheckOut24(byMins[byMins.length - 1].t);
+              } else if (clockCandidates.length === 1) {
+                checkIn = clockCandidates[0].t;
+              }
+              if (durCandidates.length >= 2) {
+                pdfLate = parseDurationToMinutes(durCandidates[0].t);
+                pdfEarly = parseDurationToMinutes(durCandidates[durCandidates.length - 1].t);
+              } else if (durCandidates.length === 1) {
+                const dVal = parseDurationToMinutes(durCandidates[0].t);
+                const inM = timeToMins(checkIn);
+                if (inM !== null && inM > (timeToMins(state.settings.shiftStart) ?? 405)) pdfLate = dVal;
+                else pdfEarly = dVal;
+              }
+            }
+            if (hasPerm) leaveLabel = 'شخصي - طارئ';
+          }
+
+          allRecords.push({
+            rowId: `pdf_${entry.id}_${allRecords.length + 1}`,
+            serial: allRecords.length + 1,
+            name, id: entry.id, status, checkIn, checkOut, pdfLate, pdfEarly,
+            schoolIn: schoolName, schoolOut: schoolName, leaveLabel,
+            hasPermission: status === 'present' && hasPerm,
+            permType: status === 'present' && hasPerm ? 'شخصي - طارئ' : '',
+            permFrom: '', permTo: '', permMinsOverride: null, permIsMidday: false, notes: '',
+          });
+        }
+      }
+
+      const meta = extractDateMetadataFromText(fullText, file.name);
+      return {
+        dayKey: meta.dayKey, label: meta.label, schoolName, sourceFile: file.name,
+        sourcePageImages, isSample: false,
+        shiftStart: state.settings.shiftStart, shiftEnd: state.settings.shiftEnd,
+        records: allRecords,
+      };
+    }
+
+    function handlePasteAnalyze() {
+      const raw = document.getElementById('pasteRawText').value.trim();
+      if (!raw) { showToast('يرجى لصق نص التقرير أولاً.', 'warning'); return; }
+      const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      const records = [];
+      let serial = 1;
+      for (const line of lines) {
+        const clean = normalizeArabic(line);
+        const idMatch = clean.match(/\b(1\d{9})\b/);
+        if (!idMatch) continue;
+        const times = (clean.match(/\b\d{1,2}:\d{2}\b/g) || []).slice(0, 4);
+        const isLeave = /اجازة|إجازة|مرضية|سنوية/.test(clean);
+        const isAbsent = /غياب|غائب/.test(clean);
+        const hasPerm = /شخصي|طارئ|استئذان/.test(clean);
+        let name = clean.replace(idMatch[1], '').replace(/\b\d{1,2}:\d{2}\b/g, '').replace(/غياب|اجازة سنوية|اجازة مرضية|شخصي - طارئ/g, '').replace(/\s+/g, ' ').trim().slice(0, 35) || `معلم ${serial}`;
+        records.push({
+          rowId: `paste_${idMatch[1]}_${serial}`, serial: serial++, name, id: idMatch[1],
+          status: isLeave ? 'leave' : (isAbsent ? 'absent' : 'present'),
+          checkIn: times[0] || '', checkOut: normalizeCheckOut24(times[1] || ''),
+          pdfLate: times[2] ? parseDurationToMinutes(times[2]) : 0, pdfEarly: times[3] ? parseDurationToMinutes(times[3]) : 0,
+          schoolIn: state.settings.defaultSchool, schoolOut: state.settings.defaultSchool,
+          leaveLabel: isLeave ? 'اجازة سنوية' : (isAbsent ? 'غياب' : (hasPerm ? 'شخصي - طارئ' : '')),
+          hasPermission: !isLeave && !isAbsent && hasPerm, permType: hasPerm ? 'شخصي - طارئ' : '',
+          permFrom: '', permTo: '', permMinsOverride: null, permIsMidday: false, notes: 'مستورد نصياً',
+        });
+      }
+      if (!records.length) { showToast('لم يتم العثور على صفوف تحتوي على رقم هوية من 10 أرقام.', 'error'); return; }
+      const meta = extractDateMetadataFromText(raw, 'تقرير نصي');
+      pendingImports = [{ dayKey: meta.dayKey, label: meta.label, schoolName: state.settings.defaultSchool, sourceFile: 'لصق نصي', isSample: false, shiftStart: state.settings.shiftStart, shiftEnd: state.settings.shiftEnd, records }];
+      renderParsedPreview();
+    }
+
+    function renderParsedPreview() {
+      const area = document.getElementById('parsedPreviewArea'), btn = document.getElementById('confirmImportBtn');
+      if (!pendingImports.length) { area.classList.add('hidden'); btn.disabled = true; return; }
+      area.classList.remove('hidden'); btn.disabled = false;
+      area.innerHTML = pendingImports.map((day, idx) => `
+        <div class="rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-huduri-900">📄 ${escapeHtml(day.sourceFile)}</h3>
+            <span class="rounded-full bg-emerald-100 text-emerald-800 px-3 py-0.5 text-xs font-bold">${day.records.length} معلم</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div><label class="block text-[10px] font-bold text-slate-600 mb-0.5">التاريخ المفتاحي</label><input type="date" value="${escapeHtml(day.dayKey)}" onchange="pendingImports[${idx}].dayKey = this.value" class="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold" /></div>
+            <div><label class="block text-[10px] font-bold text-slate-600 mb-0.5">عنوان اليوم</label><input type="text" value="${escapeHtml(day.label)}" onchange="pendingImports[${idx}].label = this.value" class="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold" /></div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function commitImportedDays() {
+      if (!pendingImports.length) return;
+      const overwrite = document.getElementById('overwriteDayCheck').checked;
+      let latestKey = state.activeDayKey;
+      for (const imp of pendingImports) {
+        if (!imp.dayKey) continue;
+        if (state.days[imp.dayKey] && !overwrite) continue;
+        state.days[imp.dayKey] = imp; latestKey = imp.dayKey;
+      }
+      state.activeDayKey = latestKey; state.viewMode = 'daily';
+      saveState(); closeModal('uploadModal'); renderAll();
+      showToast('تم اعتماد وحفظ التقارير في الأرشيف!', 'success');
+    }
+
     function exportJSONBackup() {
       closeAllDropdowns();
-      downloadBlob(JSON.stringify(state, null, 2), `huduri_backup_${new Date().toISOString().slice(0, 10)}.json`, 'application/json');
-      showToast('تم تحميل النسخة الاحتياطية (JSON).', 'success');
+      downloadBlob(JSON.stringify(state, null, 2), `نسخة_احتياطية_حضوري_${state.activeDayKey}.json`, 'application/json');
+      showToast('تم حفظ النسخة الاحتياطية.', 'success');
     }
-
     function importJSONBackup(event) {
       closeAllDropdowns();
-      const file = event.target.files?.[0];
-      if (!file) return;
+      const file = event.target.files?.[0]; event.target.value = ''; if (!file) return;
       const reader = new FileReader();
       reader.onload = (e) => {
         try {
           const parsed = JSON.parse(e.target.result);
-          if (parsed && parsed.days && typeof parsed.days === 'object') {
-            state = { ...state, ...parsed, settings: { ...state.settings, ...(parsed.settings || {}) } };
-            saveState(); renderAll(); showToast('تمت استعادة النسخة الاحتياطية بنجاح.', 'success');
-          } else {
-            showToast('ملف النسخة الاحتياطية غير صالح.', 'error');
-          }
-        } catch (err) {
-          showToast('تعذر قراءة ملف JSON.', 'error');
-        }
+          if (!parsed || !parsed.days) throw new Error('ملف غير صالح');
+          state = { ...state, ...parsed, settings: { ...state.settings, ...(parsed.settings || {}) } };
+          saveState(); renderAll(); showToast('تمت استعادة النسخة الاحتياطية!', 'success');
+        } catch (err) { showToast('تعذر قراءة ملف JSON.', 'error'); }
       };
       reader.readAsText(file);
-      event.target.value = '';
     }
 
-    // أدوات عامة للواجهات
-    function openModal(id) {
-      const el = document.getElementById(id);
-      if (!el) return;
-      el.classList.remove('hidden');
-      el.classList.add('flex');
+    function openModal(id) { const el = document.getElementById(id); if (el) { el.classList.remove('hidden'); el.classList.add('flex'); document.body.style.overflow = 'hidden'; } }
+    function closeModal(id) { const el = document.getElementById(id); if (el) { el.classList.add('hidden'); el.classList.remove('flex'); if (!document.querySelector('.fixed.flex:not(#toastContainer)')) document.body.style.overflow = ''; } }
+    function toggleDropdown(menuId) {
+      const target = document.getElementById(menuId);
+      document.querySelectorAll('.dropdown-menu').forEach((m) => { if (m.id !== menuId) m.classList.add('hidden'); });
+      if (target) target.classList.toggle('hidden');
     }
-    function closeModal(id) {
-      const el = document.getElementById(id);
-      if (!el) return;
-      el.classList.add('hidden');
-      el.classList.remove('flex');
-    }
-    function toggleDropdown(id) {
-      const target = document.getElementById(id);
-      const isHidden = target.classList.contains('hidden');
-      closeAllDropdowns();
-      if (isHidden) target.classList.remove('hidden');
-    }
-    function closeAllDropdowns() {
-      document.querySelectorAll('.dropdown-menu').forEach((el) => el.classList.add('hidden'));
-    }
-    document.addEventListener('click', (e) => {
-      if (!e.target.closest('.dropdown-wrap')) closeAllDropdowns();
-    });
-
+    function closeAllDropdowns() { document.querySelectorAll('.dropdown-menu').forEach((m) => m.classList.add('hidden')); }
     function showConfirm(title, message, onConfirm) {
       document.getElementById('confirmTitle').textContent = title;
       document.getElementById('confirmMessage').textContent = message;
-      const btn = document.getElementById('confirmActionBtn');
-      btn.onclick = () => { closeModal('confirmModal'); if (typeof onConfirm === 'function') onConfirm(); };
+      document.getElementById('confirmActionBtn').onclick = () => { closeModal('confirmModal'); if (typeof onConfirm === 'function') onConfirm(); };
       openModal('confirmModal');
     }
-
     function showToast(message, type = 'info') {
       const box = document.getElementById('toastContainer');
-      const colors = {
-        success: 'bg-emerald-700 text-white',
-        error: 'bg-rose-700 text-white',
-        warning: 'bg-amber-500 text-slate-900',
-        info: 'bg-slate-800 text-white',
-      };
+      const colors = { success: 'bg-emerald-700 text-white', error: 'bg-rose-700 text-white', warning: 'bg-amber-500 text-slate-900', info: 'bg-slate-800 text-white' };
       const el = document.createElement('div');
-      el.className = `pointer-events-auto rounded-2xl px-4 py-2.5 text-xs font-bold shadow-xl animate-toast ${colors[type] || colors.info}`;
-      el.textContent = message;
-      box.appendChild(el);
-      setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.25s'; setTimeout(() => el.remove(), 260); }, 3200);
+      el.className = `pointer-events-auto animate-toast rounded-2xl px-4 py-2.5 text-xs font-bold shadow-xl ${colors[type] || colors.info}`;
+      el.textContent = message; box.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 250); }, 3200);
     }
-
-    function copyText(text, successMsg = 'تم النسخ إلى الحافظة!') {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text).then(() => showToast(successMsg, 'success')).catch(() => fallbackCopy(text, successMsg));
-      } else {
-        fallbackCopy(text, successMsg);
-      }
+    async function copyText(text, successMsg = 'تم النسخ') {
+      try { await navigator.clipboard.writeText(text); showToast(successMsg, 'success'); }
+      catch (_) { const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); showToast(successMsg, 'success'); }
     }
-    function fallbackCopy(text, successMsg) {
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
-      try { document.execCommand('copy'); showToast(successMsg, 'success'); } catch (_) { showToast('تعذر النسخ تلقائياً', 'error'); }
-      ta.remove();
-    }
-
-    function downloadBlob(content, filename, mime) {
-      const blob = new Blob([content], { type: mime });
+    function downloadBlob(content, filename, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
       const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url; a.download = filename; a.click();
+      const a = document.createElement('a'); a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 
-    // السحب والإفلات لرفع PDF
+    document.addEventListener('click', (e) => { if (!e.target.closest('.dropdown-wrap')) closeAllDropdowns(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeAllDropdowns(); ['reportsModal','uploadModal','editModal','detailModal','settingsModal','addTeacherModal','confirmModal','pdfImagesModal'].forEach((id) => closeModal(id)); } });
+
     let dragCounter = 0;
-    window.addEventListener('dragenter', (e) => {
-      if (isTeacherPublicMode) return;
-      e.preventDefault(); dragCounter++;
-      document.getElementById('dragOverlay').classList.remove('hidden');
-      document.getElementById('dragOverlay').classList.add('flex');
-    });
-    window.addEventListener('dragleave', (e) => {
-      if (isTeacherPublicMode) return;
-      e.preventDefault(); dragCounter--;
-      if (dragCounter <= 0) {
-        dragCounter = 0;
-        document.getElementById('dragOverlay').classList.add('hidden');
-        document.getElementById('dragOverlay').classList.remove('flex');
-      }
-    });
-    window.addEventListener('dragover', (e) => e.preventDefault());
+    const overlay = document.getElementById('dragOverlay');
+    window.addEventListener('dragenter', (e) => { if (isTeacherPublicMode || !isAdminAuthenticated()) return; e.preventDefault(); dragCounter++; if (e.dataTransfer?.types?.includes('Files')) { overlay.classList.remove('hidden'); overlay.classList.add('flex'); } });
+    window.addEventListener('dragleave', (e) => { if (isTeacherPublicMode || !isAdminAuthenticated()) return; e.preventDefault(); dragCounter--; if (dragCounter <= 0) { dragCounter = 0; overlay.classList.add('hidden'); overlay.classList.remove('flex'); } });
+    window.addEventListener('dragover', (e) => { if (isTeacherPublicMode || !isAdminAuthenticated()) return; e.preventDefault(); });
     window.addEventListener('drop', async (e) => {
-      if (isTeacherPublicMode) return;
-      e.preventDefault(); dragCounter = 0;
-      document.getElementById('dragOverlay').classList.add('hidden');
-      document.getElementById('dragOverlay').classList.remove('flex');
-      const files = Array.from(e.dataTransfer?.files || []).filter((f) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name));
-      if (files.length) {
-        openUploadModal('pdf');
-        await processPdfFileList(files);
-      }
+      if (isTeacherPublicMode || !isAdminAuthenticated()) return;
+      e.preventDefault(); dragCounter = 0; overlay.classList.add('hidden'); overlay.classList.remove('flex');
+      const files = Array.from(e.dataTransfer?.files || []).filter((f) => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf'));
+      if (!files.length) return; openUploadModal('pdf'); await processPdfFiles(files);
     });
 
-    // التشغيل الأولي للتطبيق
+    // تحميل الحالة وبدء التطبيق
     loadState();
     renderAll();
-
-    // تحديث لحظي تلقائي لصفحة المعلم عند حدوث أي تغيير في البيانات (نفس المتصفح أو تبويب آخر)
-    window.addEventListener('storage', (e) => {
-      if (e.key === STORAGE_KEY && e.newValue) {
-        try {
-          const parsed = JSON.parse(e.newValue);
-          if (parsed && parsed.days && typeof parsed.days === 'object') {
-            isApplyingRemoteState = true;
-            state = {
-              ...state,
-              ...parsed,
-              settings: { ...state.settings, ...(parsed.settings || {}) },
-              hiddenTeacherKeys: Array.isArray(parsed.hiddenTeacherKeys) ? parsed.hiddenTeacherKeys : [],
-            };
-            isApplyingRemoteState = false;
-            renderAll();
-          }
-        } catch (_) {}
-      }
-    });
-
-    // فحص خفيف دوري كل 3 ثوانٍ في وضع صفحة المعلم لضمان عدم وجود تأخير أو شاشة فارغة
-    if (isTeacherPublicMode) {
-      setInterval(() => {
-        try {
-          const raw = localStorage.getItem(STORAGE_KEY);
-          if (raw) {
-            const parsed = JSON.parse(raw);
-            if (parsed && parsed.lastSaved && parsed.lastSaved !== state.lastSaved) {
-              isApplyingRemoteState = true;
-              state = {
-                ...state,
-                ...parsed,
-                settings: { ...state.settings, ...(parsed.settings || {}) },
-                hiddenTeacherKeys: Array.isArray(parsed.hiddenTeacherKeys) ? parsed.hiddenTeacherKeys : [],
-              };
-              isApplyingRemoteState = false;
-              renderPublicTeacherPage(publicTeacherId);
-            }
-          }
-        } catch (_) {}
-      }, 3000);
-    }
   </script>
 </body>
 </html>
