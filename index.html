@@ -116,6 +116,47 @@
     #tableBody > tr:hover > td { background-color: #edf4f1 !important; }
     #tableBody > tr > td { border-bottom: 1.5px solid #e2e8f0; }
 
+    /* أعمدة متوازنة وبطاقات موحدة داخل جدول المعلمين */
+    #tableWrapper table { table-layout: fixed; width: 100%; min-width: 1120px; }
+    #tableWrapper thead th, #tableWrapper tbody td { box-sizing: border-box; }
+    #tableWrapper thead th:nth-child(1), #tableWrapper tbody td:nth-child(1) { width: 4%; }
+    #tableWrapper thead th:nth-child(2), #tableWrapper tbody td:nth-child(2) { width: 18%; }
+    #tableWrapper thead th:nth-child(3), #tableWrapper tbody td:nth-child(3) { width: 17%; }
+    #tableWrapper thead th:nth-child(4), #tableWrapper tbody td:nth-child(4) { width: 19%; }
+    #tableWrapper thead th:nth-child(5), #tableWrapper tbody td:nth-child(5) { width: 9%; }
+    #tableWrapper thead th:nth-child(6), #tableWrapper tbody td:nth-child(6) { width: 19%; }
+    #tableWrapper thead th:nth-child(7), #tableWrapper tbody td:nth-child(7) { width: 14%; }
+    #tableWrapper thead th { min-width: 0 !important; white-space: normal; line-height: 1.5; }
+    #tableWrapper tbody td { min-width: 0 !important; vertical-align: middle; }
+    #tableWrapper tbody td:nth-child(3) > div,
+    #tableWrapper tbody td:nth-child(4) > div,
+    #tableWrapper tbody td:nth-child(6) > div {
+      width: 100%; min-width: 0; min-height: 62px;
+      border-radius: 15px; padding: 9px 8px;
+      box-sizing: border-box;
+    }
+    #tableWrapper tbody td:nth-child(3) .grid,
+    #tableWrapper tbody td:nth-child(4) .grid,
+    #tableWrapper tbody td:nth-child(6) .grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      align-items: stretch;
+    }
+    #tableWrapper tbody td:nth-child(3) .grid > div,
+    #tableWrapper tbody td:nth-child(4) .grid > div,
+    #tableWrapper tbody td:nth-child(6) .grid > div,
+    #tableWrapper tbody td:nth-child(4) .grid > button {
+      min-width: 0; padding-left: 3px; padding-right: 3px;
+    }
+    #tableWrapper tbody td:nth-child(3) .grid span:last-child,
+    #tableWrapper tbody td:nth-child(4) .grid span:last-child,
+    #tableWrapper tbody td:nth-child(6) .grid span:last-child {
+      display: block; overflow-wrap: anywhere; font-size: 11px;
+    }
+    #tableWrapper tbody td:nth-child(7) .inline-flex { flex-wrap: wrap; justify-content: center; }
+    @media (min-width: 768px) {
+      #tableWrapper { overflow-x: auto; }
+    }
+
     /* إخفاء فوري للواجهة الرئيسية وإظهار صفحة المعلم مباشرة عند فتح رابط المشاركة */
     html.teacher-public-mode #appShell { display: none !important; }
     html.teacher-public-mode #dragOverlay { display: none !important; }
@@ -973,10 +1014,81 @@
     </div>
   </div>
 
+  <div id="monthlyAccountabilityModal" class="hidden fixed inset-0 z-[90] bg-slate-950/70 p-2 sm:p-5 no-print">
+    <div class="mx-auto flex h-full max-w-7xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-violet-50 px-4 py-3">
+        <div>
+          <h2 class="text-sm font-extrabold text-violet-950">📄 نموذج المساءلة</h2>
+          <p class="mt-1 text-[11px] text-slate-600">النموذج المستضاف في مستودعك — أدخل البيانات واطبع ورقة A4 من داخل النموذج.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <a href="https://school1school2-stack.github.io/Omar1/" target="_blank" rel="noopener" class="rounded-lg bg-violet-600 px-3 py-1.5 text-xs font-bold text-white">فتح في صفحة مستقلة ↗</a>
+          <button type="button" onclick="closeMonthlyAccountability()" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700">إغلاق ✕</button>
+        </div>
+      </div>
+      <div class="min-h-0 flex-1 bg-slate-100 p-1 sm:p-2">
+        <iframe id="accountabilityFormFrame" src="https://school1school2-stack.github.io/Omar1/" title="نموذج المساءلة المستضاف" class="h-full w-full rounded-lg border-0 bg-white" loading="lazy" allow="clipboard-read; clipboard-write"></iframe>
+      </div>
+    </div>
+  </div>
+
+
   <!-- ========================= حاوية الإشعارات السريعة (Toast) ========================= -->
   <div id="toastContainer" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[70] flex flex-col gap-2 pointer-events-none no-print"></div>
 
   <script>
+    // ========================= نموذج المساءلة المستضاف =========================
+    const ACCOUNTABILITY_ORIGIN = 'https://school1school2-stack.github.io';
+
+    function buildAccountabilityTeacherPayload() {
+      const map = buildCumulativeMap();
+      return Object.values(map).map(entry => ({
+        key: entry.key,
+        name: entry.name || '',
+        id: entry.id || '',
+        history: (entry.history || []).map(h => ({
+          dayKey: h.dayKey || '',
+          dayLabel: h.dayLabel || '',
+          lateMin: Number(h.metrics?.lateMin) || 0,
+          earlyMin: Number(h.metrics?.earlyMin) || 0,
+          status: h.rec?.status || ''
+        }))
+      })).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+    }
+
+    function sendAccountabilityTeachers() {
+      const frame = document.getElementById('accountabilityFormFrame');
+      if (!frame?.contentWindow) return;
+      frame.contentWindow.postMessage({
+        type: 'HUDURI_ACCOUNTABILITY_DATA',
+        teachers: buildAccountabilityTeacherPayload()
+      }, ACCOUNTABILITY_ORIGIN);
+    }
+
+    window.addEventListener('message', event => {
+      if (event.origin !== ACCOUNTABILITY_ORIGIN) return;
+      if (event.data?.type === 'HUDURI_ACCOUNTABILITY_READY') sendAccountabilityTeachers();
+    });
+
+    function openMonthlyAccountability() {
+      const modal = document.getElementById('monthlyAccountabilityModal');
+      const frame = document.getElementById('accountabilityFormFrame');
+      if (frame) {
+        if (!frame.dataset.accountabilityBound) {
+          frame.addEventListener('load', sendAccountabilityTeachers);
+          frame.dataset.accountabilityBound = '1';
+        }
+        if (!frame.getAttribute('src')) frame.src = 'https://school1school2-stack.github.io/Omar1/';
+      }
+      modal.classList.remove('hidden');
+      setTimeout(sendAccountabilityTeachers, 700);
+    }
+
+    function closeMonthlyAccountability() {
+      document.getElementById('monthlyAccountabilityModal').classList.add('hidden');
+    }
+
+
     if (window.pdfjsLib) {
       window.pdfjsLib.GlobalWorkerOptions.workerSrc =
         'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
@@ -1085,6 +1197,10 @@
       }
       if (firestoreDocRef && !isSyncingFromCloud) {
         scheduleFirestorePush();
+      }
+      const accountabilityModal = document.getElementById('monthlyAccountabilityModal');
+      if (accountabilityModal && !accountabilityModal.classList.contains('hidden')) {
+        setTimeout(sendAccountabilityTeachers, 0);
       }
     }
 
@@ -1914,16 +2030,22 @@
           const wObj = mObj.weeks[wKey];
           const wRows = wObj.items.map((h) => {
             const r = h.rec, m = h.metrics;
+            const statusCell = r.status === 'present'
+              ? '<span class="inline-block rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 font-bold whitespace-nowrap">حاضر</span>'
+              : `<span class="inline-block rounded-md bg-rose-50 text-rose-700 border border-rose-200 px-2 py-0.5 font-bold whitespace-nowrap">${escapeHtml(r.leaveLabel || 'غياب')}</span>`;
+            const permCell = r.hasPermission
+              ? `<span class="inline-block text-purple-700 font-semibold leading-tight whitespace-nowrap">${escapeHtml(r.permType || 'استئذان')}${m.permMin ? ` <span class="tabular-nums text-[10px]">(${minsToHHMM(m.permMin)})</span>` : ''}</span>`
+              : '<span class="text-slate-300">-</span>';
             return `
               <tr class="text-[11px] border-t border-slate-100 hover:bg-slate-50/70">
-                <td class="px-3 py-2.5 font-semibold text-slate-700 leading-snug">${escapeHtml(h.dayLabel)}</td>
-                <td class="px-2 py-2.5 text-center">${r.status === 'present' ? '<span class="rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 font-bold">حاضر</span>' : `<span class="rounded-md bg-rose-50 text-rose-700 border border-rose-200 px-2 py-0.5 font-bold">${escapeHtml(r.leaveLabel || 'غياب')}</span>`}</td>
-                <td class="px-2 py-2.5 text-center tabular-nums font-bold text-emerald-800">${r.status === 'present' ? (r.checkIn || '-') : '-'}</td>
-                <td class="px-2 py-2.5 text-center tabular-nums font-bold text-slate-700">${r.status === 'present' ? (r.checkOut || '-') : '-'}</td>
-                <td class="px-2 py-2.5 text-center tabular-nums font-bold ${m.lateMin > 0 ? 'text-amber-700' : 'text-slate-300'}">${m.lateMin > 0 ? minsToHHMM(m.lateMin) : '-'}</td>
-                <td class="px-2 py-2.5 text-center tabular-nums font-bold ${m.earlyMin > 0 ? 'text-rose-700' : 'text-slate-300'}">${m.earlyMin > 0 ? minsToHHMM(m.earlyMin) : '-'}</td>
-                <td class="px-2 py-2.5 text-center text-purple-700 font-semibold leading-tight">${r.hasPermission ? `${escapeHtml(r.permType || 'استئذان')}${m.permMin ? `<br/><span class="tabular-nums text-[10px]">(${minsToHHMM(m.permMin)})</span>` : ''}` : '-'}</td>
-                <td class="px-2 py-2.5 text-center tabular-nums font-bold text-slate-900">${m.actualWorkMin ? minsToHHMM(m.actualWorkMin) : '-'}</td>
+                <td class="px-3 py-2.5 align-middle font-semibold text-slate-700 leading-snug">${escapeHtml(h.dayLabel)}</td>
+                <td class="px-2 py-2.5 text-center align-middle whitespace-nowrap">${statusCell}</td>
+                <td class="px-2 py-2.5 text-center align-middle whitespace-nowrap font-bold text-emerald-800"><span class="tabular-nums">${r.status === 'present' ? (r.checkIn || '-') : '-'}</span></td>
+                <td class="px-2 py-2.5 text-center align-middle whitespace-nowrap font-bold text-slate-700"><span class="tabular-nums">${r.status === 'present' ? (r.checkOut || '-') : '-'}</span></td>
+                <td class="px-2 py-2.5 text-center align-middle whitespace-nowrap font-bold ${m.lateMin > 0 ? 'text-amber-700' : 'text-slate-300'}"><span class="tabular-nums">${m.lateMin > 0 ? minsToHHMM(m.lateMin) : '-'}</span></td>
+                <td class="px-2 py-2.5 text-center align-middle whitespace-nowrap font-bold ${m.earlyMin > 0 ? 'text-rose-700' : 'text-slate-300'}"><span class="tabular-nums">${m.earlyMin > 0 ? minsToHHMM(m.earlyMin) : '-'}</span></td>
+                <td class="px-2 py-2.5 text-center align-middle whitespace-nowrap">${permCell}</td>
+                <td class="px-2 py-2.5 text-center align-middle whitespace-nowrap font-bold text-slate-900"><span class="tabular-nums">${m.actualWorkMin ? minsToHHMM(m.actualWorkMin) : '-'}</span></td>
               </tr>
             `;
           }).join('');
@@ -1943,18 +2065,28 @@
                   <span class="rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 px-1.5 py-0.5">المجموع: ${minsToHHMM(wObj.total)}</span>
                 </div>
               </summary>
-              <div class="overflow-x-auto border-t border-slate-200">
-                <table class="w-full min-w-[620px] text-right">
-                  <thead class="bg-slate-100/70 text-[10px] text-slate-600 font-bold">
+              <div class="overflow-x-auto border-t border-slate-200" style="direction:rtl;">
+                <table class="w-full min-w-[760px] table-fixed text-right border-collapse" style="direction:rtl; border-collapse:collapse;">
+                  <colgroup>
+                    <col style="width:27%">
+                    <col style="width:10%">
+                    <col style="width:10%">
+                    <col style="width:10%">
+                    <col style="width:10%">
+                    <col style="width:11%">
+                    <col style="width:12%">
+                    <col style="width:10%">
+                  </colgroup>
+                  <thead class="bg-slate-100/80 text-[10px] text-slate-700 font-bold">
                     <tr>
-                      <th class="px-3 py-2">اليوم / التاريخ</th>
-                      <th class="px-2 py-2 text-center">الحالة</th>
-                      <th class="px-2 py-2 text-center">حضور</th>
-                      <th class="px-2 py-2 text-center">انصراف</th>
-                      <th class="px-2 py-2 text-center">تأخر</th>
-                      <th class="px-2 py-2 text-center">انصراف مبكر</th>
-                      <th class="px-2 py-2 text-center">استئذان</th>
-                      <th class="px-2 py-2 text-center">صافي العمل</th>
+                      <th class="px-3 py-2 text-right align-middle whitespace-nowrap">اليوم / التاريخ</th>
+                      <th class="px-2 py-2 text-center align-middle whitespace-nowrap">الحالة</th>
+                      <th class="px-2 py-2 text-center align-middle whitespace-nowrap">حضور</th>
+                      <th class="px-2 py-2 text-center align-middle whitespace-nowrap">انصراف</th>
+                      <th class="px-2 py-2 text-center align-middle whitespace-nowrap">تأخر</th>
+                      <th class="px-2 py-2 text-center align-middle whitespace-nowrap">انصراف مبكر</th>
+                      <th class="px-2 py-2 text-center align-middle whitespace-nowrap">استئذان</th>
+                      <th class="px-2 py-2 text-center align-middle whitespace-nowrap">صافي العمل</th>
                     </tr>
                   </thead>
                   <tbody>${wRows}</tbody>
@@ -1984,25 +2116,25 @@
       }).join('');
 
       return `
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div class="rounded-2xl bg-amber-50 border border-amber-200/80 p-3.5 text-center shadow-sm">
+        <div class="grid grid-cols-3 gap-2.5 sm:gap-3 items-stretch">
+          <div class="min-w-0 rounded-2xl bg-amber-50 border border-amber-200/80 p-2.5 sm:p-3.5 text-center shadow-sm flex flex-col justify-center min-h-[104px]">
             <span class="block text-[11px] font-semibold text-amber-800">إجمالي التأخر</span>
-            <strong class="text-xl sm:text-2xl font-bold text-amber-900 tabular-nums mt-0.5">${minsToHHMM(entry.totalLateMin)}</strong>
+            <strong class="text-base sm:text-2xl font-bold text-amber-900 tabular-nums mt-1 leading-tight">${minsToHHMM(entry.totalLateMin)}</strong>
             <span class="block text-[10px] text-amber-700 mt-0.5">${entry.lateDays} أيام</span>
           </div>
-          <div class="rounded-2xl bg-rose-50 border border-rose-200/80 p-3.5 text-center shadow-sm">
+          <div class="min-w-0 rounded-2xl bg-rose-50 border border-rose-200/80 p-2.5 sm:p-3.5 text-center shadow-sm flex flex-col justify-center min-h-[104px]">
             <span class="block text-[11px] font-semibold text-rose-800">الانصراف المبكر</span>
-            <strong class="text-xl sm:text-2xl font-bold text-rose-900 tabular-nums mt-0.5">${minsToHHMM(entry.totalEarlyMin)}</strong>
+            <strong class="text-base sm:text-2xl font-bold text-rose-900 tabular-nums mt-1 leading-tight">${minsToHHMM(entry.totalEarlyMin)}</strong>
             <span class="block text-[10px] text-rose-700 mt-0.5">${entry.earlyDays} أيام</span>
           </div>
-          <div class="rounded-2xl bg-purple-50 border border-purple-200/80 p-3.5 text-center shadow-sm">
+          <div class="min-w-0 rounded-2xl bg-purple-50 border border-purple-200/80 p-2.5 sm:p-3.5 text-center shadow-sm flex flex-col justify-center min-h-[104px]">
             <span class="block text-[11px] font-semibold text-purple-800">الاستئذانات</span>
-            <strong class="text-xl sm:text-2xl font-bold text-purple-900 tabular-nums mt-0.5">${minsToHHMM(entry.totalPermMin)}</strong>
+            <strong class="text-base sm:text-2xl font-bold text-purple-900 tabular-nums mt-1 leading-tight">${minsToHHMM(entry.totalPermMin)}</strong>
             <span class="block text-[10px] text-purple-700 mt-0.5">${entry.permDays} مرات</span>
           </div>
-          <div class="rounded-2xl kpi-hero-gradient text-white p-3.5 text-center shadow-hero">
+          <div class="col-span-3 rounded-2xl kpi-hero-gradient text-white px-4 py-3 text-center shadow-hero flex flex-row items-center justify-between gap-3">
             <span class="block text-[11px] font-semibold text-emerald-100">المجموع التراكمي</span>
-            <strong class="text-xl sm:text-2xl font-bold tabular-nums mt-0.5">${minsToHHMM(entry.totalEffectiveMin)}</strong>
+            <strong class="text-lg sm:text-2xl font-bold tabular-nums">${minsToHHMM(entry.totalEffectiveMin)}</strong>
             <span class="block text-[10px] text-emerald-100/90 mt-0.5">${entry.totalEffectiveMin} دقيقة</span>
           </div>
         </div>
@@ -3112,19 +3244,36 @@
       if (!window.pdfjsLib) { showToast('مكتبة PDF.js غير محملة.', 'error'); return; }
       const wrap = document.getElementById('pdfProgressWrap'), bar = document.getElementById('pdfProgressBar'), lbl = document.getElementById('pdfProgressLabel'), pctEl = document.getElementById('pdfProgressPct');
       wrap.classList.remove('hidden'); pendingImports = [];
+      const rejectedFiles = [];
       for (let i = 0; i < files.length; i++) {
         const file = files[i];
         lbl.textContent = `جارٍ قراءة وتحليل الملف (${i + 1}/${files.length}): ${file.name}`;
         try {
-          const parsed = await parseHuduriPdfFile(file, (p) => { const total = Math.round(((i + p) / files.length) * 100); bar.style.width = `${total}%`; pctEl.textContent = `${total}%`; });
-          if (parsed && parsed.records && parsed.records.length > 0) pendingImports.push(parsed);
+          const parsed = await parseHuduriPdfFile(file, (p) => {
+            const total = Math.round(((i + p) / files.length) * 100);
+            bar.style.width = `${total}%`; pctEl.textContent = `${total}%`;
+          });
+          if (parsed && Array.isArray(parsed.records) && parsed.records.length > 0) {
+            pendingImports.push(parsed);
+          } else {
+            rejectedFiles.push(`${file.name}: لم يتم العثور على سجلات معلمين بأرقام هويات واضحة`);
+          }
         } catch (err) {
-          showToast(`تعذر قراءة الملف «${file.name}»`, 'error');
+          console.error('Huduri PDF import error:', file.name, err);
+          rejectedFiles.push(`${file.name}: ${err?.message || 'تعذر قراءة الملف'}`);
         }
       }
       bar.style.width = '100%'; pctEl.textContent = '100%';
-      lbl.textContent = `اكتمل التحليل: تم استخراج ${pendingImports.length} يوم.`;
+      lbl.textContent = `اكتمل التحليل: تم استخراج ${pendingImports.length} يوم من أصل ${files.length}.`;
       renderParsedPreview();
+      if (rejectedFiles.length) {
+        const area = document.getElementById('parsedPreviewArea');
+        area.classList.remove('hidden');
+        area.insertAdjacentHTML('beforeend', `<div class="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900"><strong>ملفات لم تُستورد:</strong><br>${rejectedFiles.map(escapeHtml).join('<br>')}</div>`);
+      }
+      if (!pendingImports.length) {
+        showToast('لم يُضف أي يوم. راجع تفاصيل سبب رفض الملف الظاهرة في نافذة الاستيراد.', 'error');
+      }
     }
 
     function detectTimeFromText(t) {
@@ -3238,12 +3387,30 @@
 
         const colBounds = detectHuduriColumnBounds(rows, vp.width);
         const idEntries = [];
+        const seenPageIds = new Set();
         for (let ri = 0; ri < rows.length; ri++) {
-          const idItem = rows[ri].items.find((it) => /\b1\d{9}\b/.test(normalizeDigits(it.str)));
-          if (idItem) {
-            const idMatch = normalizeDigits(idItem.str).match(/\b(1\d{9})\b/);
-            if (idMatch) idEntries.push({ ri, y: rows[ri].y, id: idMatch[1] });
-          }
+          // قد يقسم PDF رقم الهوية إلى أكثر من مقطع نصي؛ نفحص الصف مجتمعاً
+          // والمقاطع الرقمية المتجاورة بدلاً من الاعتماد على عنصر نصي واحد.
+          const rowItems = rows[ri].items;
+          const rowText = normalizeDigits(rowItems.map((it) => it.str).join(' '));
+          const compactDigits = rowItems.map((it) => normalizeDigits(it.str)).join('').replace(/[^0-9]/g, '');
+          const foundIds = new Set();
+          const rowMatches = rowText.match(/(?:^|[^0-9])(1[0-9]{9})(?![0-9])/g) || [];
+          rowMatches.forEach((m) => {
+            const id = m.match(/1[0-9]{9}/)?.[0];
+            if (id) foundIds.add(id);
+          });
+          (compactDigits.match(/1[0-9]{9}/g) || []).forEach((id) => foundIds.add(id));
+          rowItems.forEach((it) => {
+            const digits = normalizeDigits(it.str).replace(/[^0-9]/g, '');
+            (digits.match(/1[0-9]{9}/g) || []).forEach((id) => foundIds.add(id));
+          });
+          foundIds.forEach((id) => {
+            if (!seenPageIds.has(id)) {
+              seenPageIds.add(id);
+              idEntries.push({ ri, y: rows[ri].y, id });
+            }
+          });
         }
 
         for (let k = 0; k < idEntries.length; k++) {
@@ -3353,34 +3520,56 @@
 
     function renderParsedPreview() {
       const area = document.getElementById('parsedPreviewArea'), btn = document.getElementById('confirmImportBtn');
-      if (!pendingImports.length) { area.classList.add('hidden'); btn.disabled = true; return; }
+      if (!pendingImports.length) {
+        area.classList.add('hidden'); area.innerHTML = ''; btn.disabled = true; return;
+      }
       area.classList.remove('hidden'); btn.disabled = false;
-      area.innerHTML = pendingImports.map((day, idx) => `
+      area.innerHTML = pendingImports.map((day, idx) => {
+        const sampleNames = (day.records || []).slice(0, 4).map(r => escapeHtml(r.name || r.id)).join('، ');
+        return `
         <div class="rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4 space-y-2">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <h3 class="text-sm font-bold text-huduri-900">📄 ${escapeHtml(day.sourceFile)}</h3>
+            <h3 class="text-sm font-bold text-huduri-900">📄 ${escapeHtml(day.sourceFile || 'ملف PDF')}</h3>
             <span class="rounded-full bg-emerald-100 text-emerald-800 px-3 py-0.5 text-xs font-bold">${day.records.length} معلم</span>
           </div>
+          <p class="text-[11px] text-slate-600">عينة من الأسماء المستخرجة: ${sampleNames || 'لم تُستخرج أسماء'}</p>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <div><label class="block text-[10px] font-bold text-slate-600 mb-0.5">التاريخ المفتاحي</label><input type="date" value="${escapeHtml(day.dayKey)}" onchange="pendingImports[${idx}].dayKey = this.value" class="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold" /></div>
-            <div><label class="block text-[10px] font-bold text-slate-600 mb-0.5">عنوان اليوم</label><input type="text" value="${escapeHtml(day.label)}" onchange="pendingImports[${idx}].label = this.value" class="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold" /></div>
+            <div><label class="block text-[10px] font-bold text-slate-600 mb-0.5">التاريخ المفتاحي</label><input type="date" value="${escapeHtml(day.dayKey || '')}" onchange="pendingImports[${idx}].dayKey = this.value" class="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold" /></div>
+            <div><label class="block text-[10px] font-bold text-slate-600 mb-0.5">عنوان اليوم</label><input type="text" value="${escapeHtml(day.label || '')}" onchange="pendingImports[${idx}].label = this.value" class="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold" /></div>
           </div>
-        </div>
-      `).join('');
+        </div>`;
+      }).join('');
     }
 
     function commitImportedDays() {
-      if (!pendingImports.length) return;
+      const validImports = (pendingImports || []).filter(imp =>
+        imp && /^\d{4}-\d{2}-\d{2}$/.test(imp.dayKey || '') &&
+        Array.isArray(imp.records) && imp.records.length > 0
+      );
+      if (!validImports.length) {
+        showToast('لم يتم الحفظ: لا توجد أيام بتاريخ صحيح وبها سجلات معلمين. أعد فحص ملف PDF.', 'error');
+        return;
+      }
       const overwrite = document.getElementById('overwriteDayCheck').checked;
       let latestKey = state.activeDayKey;
-      for (const imp of pendingImports) {
-        if (!imp.dayKey) continue;
-        if (state.days[imp.dayKey] && !overwrite) continue;
-        state.days[imp.dayKey] = imp; latestKey = imp.dayKey;
+      let added = 0, replaced = 0, skipped = 0;
+      for (const imp of validImports) {
+        if (state.days[imp.dayKey]) {
+          if (!overwrite) { skipped++; continue; }
+          replaced++;
+        } else {
+          added++;
+        }
+        state.days[imp.dayKey] = { ...imp, records: imp.records.map(r => ({ ...r })) };
+        latestKey = imp.dayKey;
+      }
+      if (!added && !replaced) {
+        showToast(`لم يُضف يوم جديد: ${skipped} يوم محفوظ مسبقاً وخيار الاستبدال غير مفعّل.`, 'warning');
+        return;
       }
       state.activeDayKey = latestKey; state.viewMode = 'daily';
       saveState(); closeModal('uploadModal'); renderAll();
-      showToast('تم اعتماد وحفظ التقارير في الأرشيف!', 'success');
+      showToast(`تم الحفظ: ${added} يوم جديد و${replaced} يوم مستبدل${skipped ? `، وتم تجاوز ${skipped}` : ''}.`, 'success');
     }
 
     function exportJSONBackup() {
