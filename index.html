@@ -215,7 +215,7 @@
         </div>
         <div class="flex items-center gap-3">
           <span id="lastSavedLabel" class="text-slate-400"></span>
-          <span id="cloudSyncBadge" class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200">محفوظ محلياً</span>
+          <button type="button" onclick="openCloudSyncModal()" id="cloudSyncBadge" class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 hover:bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200 transition cursor-pointer" title="إعدادات المزامنة السحابية">محفوظ محلياً</button>
         </div>
       </div>
 
@@ -881,6 +881,53 @@
     </div>
   </div>
 
+  <!-- ========================= نافذة الربط والمزامنة السحابية ========================= -->
+  <div id="cloudSyncModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-3 sm:p-5 no-print">
+    <div class="w-full max-w-lg rounded-3xl bg-white shadow-2xl overflow-hidden animate-fade-slide">
+      <div class="huduri-header-gradient px-5 py-4 text-white flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-bold">☁️ الربط والمزامنة السحابية</h2>
+          <p class="text-xs text-emerald-100">اربط النظام بقاعدة بيانات سحابية لحفظ ومزامنة السجلات تلقائياً</p>
+        </div>
+        <button onclick="closeModal('cloudSyncModal')" class="rounded-xl bg-white/15 hover:bg-white/25 p-1.5 cursor-pointer">
+          <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="p-5 space-y-4">
+        <div class="rounded-2xl bg-sky-50 border border-sky-200 p-3.5 text-xs text-sky-900 leading-relaxed">
+          يمكنك لصق رابط <strong>Firebase Realtime Database</strong> (مثال: <span class="tabular-nums font-bold">https://your-app.firebaseio.com/huduri.json</span>) أو أي رابط REST JSON API يدعم <span class="font-bold">GET</span> و <span class="font-bold">PUT</span>.
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1.5">رابط قاعدة البيانات السحابية (URL)</label>
+          <input id="cloudEndpointInput" type="url" dir="ltr" placeholder="https://your-project-default-rtdb.firebaseio.com/huduri.json" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-xs font-semibold text-slate-800 focus:border-huduri-600 focus:bg-white focus:outline-none" />
+        </div>
+
+        <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+          <input id="cloudAutoSyncCheck" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-huduri-700 focus:ring-huduri-600" />
+          <span>تفعيل الحفظ السحابي التلقائي عند أي تعديل أو استيراد</span>
+        </label>
+
+        <div class="grid grid-cols-2 gap-2.5 pt-2">
+          <button type="button" onclick="pushStateToCloud(true)" class="inline-flex items-center justify-center gap-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 py-2.5 text-xs font-bold text-white shadow-sm transition cursor-pointer">
+            ⬆️ رفع إلى السحابة
+          </button>
+          <button type="button" onclick="pullStateFromCloud(true)" class="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 py-2.5 text-xs font-bold text-white shadow-sm transition cursor-pointer">
+            ⬇️ سحب من السحابة
+          </button>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 pt-3 border-t border-slate-200">
+          <button type="button" onclick="disconnectCloudSync()" class="rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 px-3.5 py-2 text-xs font-bold text-rose-700 cursor-pointer">إلغاء الربط</button>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="closeModal('cloudSyncModal')" class="rounded-xl border border-slate-300 bg-white hover:bg-slate-100 px-4 py-2 text-xs font-bold text-slate-700 cursor-pointer">إغلاق</button>
+            <button type="button" onclick="saveCloudSyncSettings()" class="rounded-xl bg-huduri-700 hover:bg-huduri-800 px-5 py-2 text-xs font-bold text-white shadow-sm cursor-pointer">حفظ الإعدادات</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- ========================= حاوية الإشعارات السريعة (Toast) ========================= -->
   <div id="toastContainer" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[70] flex flex-col gap-2 pointer-events-none no-print"></div>
 
@@ -1153,19 +1200,131 @@
     let pendingImports = [];
     let reportState = { period: 'all', type: 'summary', month: '' };
     let isApplyingRemoteState = false;
+    const CLOUD_CONFIG_KEY = 'huduri_cloud_sync_config_v1';
+    let cloudSaveTimer = null;
+
+    function getCloudConfig() {
+      try {
+        const raw = localStorage.getItem(CLOUD_CONFIG_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return { url: (parsed.url || '').trim(), autoSync: !!parsed.autoSync };
+        }
+      } catch (_) {}
+      return { url: '', autoSync: false };
+    }
+
+    function openCloudSyncModal() {
+      const cfg = getCloudConfig();
+      const urlEl = document.getElementById('cloudEndpointInput');
+      const autoEl = document.getElementById('cloudAutoSyncCheck');
+      if (urlEl) urlEl.value = cfg.url;
+      if (autoEl) autoEl.checked = cfg.autoSync;
+      openModal('cloudSyncModal');
+    }
+
+    function saveCloudSyncSettings() {
+      const url = (document.getElementById('cloudEndpointInput')?.value || '').trim();
+      const autoSync = !!document.getElementById('cloudAutoSyncCheck')?.checked;
+      localStorage.setItem(CLOUD_CONFIG_KEY, JSON.stringify({ url, autoSync }));
+      if (url) {
+        updateCloudBadge('synced', 'مرتبط بالسحابة');
+        showToast('تم حفظ إعدادات الربط السحابي.', 'success');
+      } else {
+        updateCloudBadge('local', 'محفوظ محلياً');
+        showToast('تم إيقاف الربط السحابي.', 'info');
+      }
+      closeModal('cloudSyncModal');
+    }
+
+    function disconnectCloudSync() {
+      localStorage.removeItem(CLOUD_CONFIG_KEY);
+      const urlEl = document.getElementById('cloudEndpointInput');
+      const autoEl = document.getElementById('cloudAutoSyncCheck');
+      if (urlEl) urlEl.value = '';
+      if (autoEl) autoEl.checked = false;
+      updateCloudBadge('local', 'محفوظ محلياً');
+      showToast('تم إلغاء الربط السحابي.', 'info');
+    }
+
+    window.scheduleHuduriCloudSave = function () {
+      const cfg = getCloudConfig();
+      if (!cfg.url || !cfg.autoSync) return;
+      clearTimeout(cloudSaveTimer);
+      updateCloudBadge('saving', 'جارٍ الحفظ السحابي...');
+      cloudSaveTimer = setTimeout(() => { pushStateToCloud(false); }, 1500);
+    };
+
+    async function pushStateToCloud(showMessage = false) {
+      const cfg = getCloudConfig();
+      if (!cfg.url) {
+        if (showMessage) showToast('يرجى إدخال رابط قاعدة البيانات السحابية أولاً.', 'warning');
+        return;
+      }
+      updateCloudBadge('saving', 'جارٍ الرفع للسحابة...');
+      try {
+        const res = await fetch(cfg.url, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(state),
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        updateCloudBadge('synced', 'متزامن سحابياً');
+        if (showMessage) showToast('تم رفع البيانات إلى السحابة بنجاح!', 'success');
+      } catch (err) {
+        updateCloudBadge('error', 'خطأ في المزامنة');
+        if (showMessage) showToast('تعذر الرفع إلى السحابة، تأكد من الرابط والصلاحيات.', 'error');
+      }
+    }
+
+    async function pullStateFromCloud(showMessage = false) {
+      const cfg = getCloudConfig();
+      if (!cfg.url) {
+        if (showMessage) showToast('يرجى إدخال رابط قاعدة البيانات السحابية أولاً.', 'warning');
+        return;
+      }
+      updateCloudBadge('saving', 'جارٍ السحب من السحابة...');
+      try {
+        const res = await fetch(cfg.url, { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const remote = await res.json();
+        if (!remote || !remote.days || typeof remote.days !== 'object') {
+          throw new Error('بيانات غير صالحة');
+        }
+        isApplyingRemoteState = true;
+        state = {
+          ...state,
+          ...remote,
+          settings: { ...state.settings, ...(remote.settings || {}) },
+          hiddenTeacherKeys: Array.isArray(remote.hiddenTeacherKeys) ? remote.hiddenTeacherKeys : [],
+        };
+        saveState();
+        isApplyingRemoteState = false;
+        renderAll();
+        updateCloudBadge('synced', 'متزامن سحابياً');
+        if (showMessage) showToast('تم سحب وتحديث البيانات من السحابة بنجاح!', 'success');
+      } catch (err) {
+        isApplyingRemoteState = false;
+        updateCloudBadge('error', 'خطأ في المزامنة');
+        if (showMessage) showToast('تعذر السحب من السحابة، تأكد من وجود بيانات صالحة.', 'error');
+      }
+    }
 
     function updateCloudBadge(status, text) {
       const el = document.getElementById('cloudSyncBadge');
       if (!el) return;
       if (status === 'synced') {
-        el.className = 'inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-2.5 py-0.5 text-[11px] font-semibold text-sky-700 ring-1 ring-sky-200';
+        el.className = 'inline-flex items-center gap-1.5 rounded-full bg-sky-50 hover:bg-sky-100 px-2.5 py-0.5 text-[11px] font-semibold text-sky-700 ring-1 ring-sky-200 transition cursor-pointer';
         el.innerHTML = `<span class="h-1.5 w-1.5 rounded-full bg-sky-500"></span>${escapeHtml(text || 'متزامن سحابياً')}`;
       } else if (status === 'saving') {
-        el.className = 'inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800 ring-1 ring-amber-200';
+        el.className = 'inline-flex items-center gap-1.5 rounded-full bg-amber-50 hover:bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800 ring-1 ring-amber-200 transition cursor-pointer';
         el.innerHTML = `<span class="h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse"></span>${escapeHtml(text || 'جارٍ الحفظ السحابي...')}`;
       } else if (status === 'error') {
-        el.className = 'inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-semibold text-rose-700 ring-1 ring-rose-200';
+        el.className = 'inline-flex items-center gap-1.5 rounded-full bg-rose-50 hover:bg-rose-100 px-2.5 py-0.5 text-[11px] font-semibold text-rose-700 ring-1 ring-rose-200 transition cursor-pointer';
         el.innerHTML = `<span class="h-1.5 w-1.5 rounded-full bg-rose-500"></span>${escapeHtml(text || 'تعذر الاتصال بالسحابة')}`;
+      } else {
+        el.className = 'inline-flex items-center gap-1.5 rounded-full bg-emerald-50 hover:bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200 transition cursor-pointer';
+        el.innerHTML = escapeHtml(text || 'محفوظ محلياً');
       }
     }
 
@@ -3054,6 +3213,8 @@
 
     // تحميل الحالة وبدء التطبيق
     loadState();
+    const _initCloudCfg = getCloudConfig();
+    if (_initCloudCfg.url) updateCloudBadge('synced', 'مرتبط بالسحابة');
     renderAll();
   </script>
 </body>
