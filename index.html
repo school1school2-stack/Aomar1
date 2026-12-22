@@ -844,7 +844,6 @@
           </div>
           <input type="hidden" id="setScheduleSystem" value="winter" />
         </div>
-        </div>
 
         <div class="grid grid-cols-2 gap-3">
           <div>
@@ -1051,6 +1050,9 @@
           dayLabel: h.dayLabel || '',
           lateMin: Number(h.metrics?.lateMin) || 0,
           earlyMin: Number(h.metrics?.earlyMin) || 0,
+          checkIn: h.rec?.checkIn || '',
+          checkOut: h.rec?.checkOut || '',
+          permType: h.rec?.permType || '',
           status: h.rec?.status || ''
         }))
       })).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
