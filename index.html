@@ -200,10 +200,6 @@
           <button onclick="toggleViewMode()" class="rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-3 py-1.5 text-xs font-bold text-indigo-800 transition cursor-pointer">
             🧮 <span id="viewModeToggleText">المجموع التراكمي لكل الأيام</span>
           </button>
-
-          <button onclick="openMonthlyAccountability()" class="rounded-xl bg-violet-600 hover:bg-violet-700 border border-violet-700 px-3 py-1.5 text-xs font-bold text-white shadow-sm transition cursor-pointer">
-            📄 المساءلة الشهرية
-          </button>
           <button onclick="openAddTeacherModal()" class="rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-3 py-1.5 text-xs font-bold text-emerald-800 transition cursor-pointer">
             ➕ إضافة معلم
           </button>
@@ -226,29 +222,9 @@
             📄
           </div>
           <div>
-          <p class="text-xs font-bold text-slate-700 mb-2">نظام الدوام الرسمي (يحسب نهاية الدوام تلقائياً حسب يوم الأسبوع):</p>
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            <button type="button" onclick="applyScheduleSystem('summer')" class="rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 p-2.5 text-[11px] font-bold text-amber-900 text-right cursor-pointer">
-              <div class="text-xs mb-1">☀️ النظام الصيفي</div>
-              <div>بدء: <span class="tabular-nums">06:15</span></div>
-              <div class="text-[10px] font-semibold">أحد/اثنين: <span class="tabular-nums">12:45</span></div>
-              <div class="text-[10px] font-semibold">ثلاثاء/أربعاء/خميس: <span class="tabular-nums">11:55</span></div>
-            </button>
-            <button type="button" onclick="applyScheduleSystem('winter')" class="rounded-xl border border-sky-200 bg-sky-50 hover:bg-sky-100 p-2.5 text-[11px] font-bold text-sky-900 text-right cursor-pointer">
-              <div class="text-xs mb-1">❄️ النظام الشتوي</div>
-              <div>بدء: <span class="tabular-nums">06:45</span></div>
-              <div class="text-[10px] font-semibold">أحد/اثنين: <span class="tabular-nums">13:15</span></div>
-              <div class="text-[10px] font-semibold">ثلاثاء/أربعاء/خميس: <span class="tabular-nums">12:25</span></div>
-            </button>
-            <button type="button" onclick="applyScheduleSystem('ramadan')" class="rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 p-2.5 text-[11px] font-bold text-emerald-900 text-right cursor-pointer">
-              <div class="text-xs mb-1">🌙 رمضان الكريم</div>
-              <div>بدء: <span class="tabular-nums">09:00</span></div>
-              <div class="text-[10px] font-semibold">أحد/اثنين: <span class="tabular-nums">13:20</span></div>
-              <div class="text-[10px] font-semibold">ثلاثاء/أربعاء/خميس: <span class="tabular-nums">12:30</span></div>
-            </button>
+            <p class="text-xs sm:text-sm font-bold text-slate-800">استيراد تقرير حضوري اليومي (PDF)</p>
+            <p class="text-[11px] text-slate-600">اضغط لرفع ملف PDF أو اسحبه وأفلته مباشرة فوق الشاشة ليُحفظ في السجل والسحابة تلقائياً</p>
           </div>
-          <input type="hidden" id="setScheduleSystem" value="winter" />
-        </div>
         </div>
         <button type="button" onclick="openUploadModal('pdf')" class="inline-flex items-center gap-2 rounded-xl bg-huduri-700 hover:bg-huduri-800 px-5 py-2.5 text-xs font-bold text-white shadow-sm transition cursor-pointer">
           ⬆️ اختيار ورفع ملف PDF
@@ -626,10 +602,6 @@
           </div>
         </div>
 
-        <div>
-          <label class="block text-xs font-bold text-slate-700 mb-1">🎓 تخصص المعلم</label>
-          <input id="editSpecialty" type="text" placeholder="مثال: الكفايات اللغوية" class="w-full rounded-xl border border-indigo-200 bg-indigo-50/40 px-3 py-2 text-sm font-semibold focus:border-indigo-500 focus:outline-none" />
-        </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">حالة اليوم</label>
@@ -808,13 +780,29 @@
       </div>
       <form onsubmit="saveSettings(event)" class="flex-1 overflow-y-auto p-5 space-y-4">
         <div>
-          <p class="text-xs font-bold text-slate-700 mb-2">نماذج دوام سريعة:</p>
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            <button type="button" onclick="applyShiftPreset('06:45','13:15')" class="rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 p-2 text-[11px] font-bold text-emerald-900 cursor-pointer">المسارات (ملفك)<br/><span class="tabular-nums">06:45 - 13:15</span></button>
-            <button type="button" onclick="applyShiftPreset('06:30','13:00')" class="rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 p-2 text-[11px] font-bold text-slate-800 cursor-pointer">الصيفي<br/><span class="tabular-nums">06:30 - 13:00</span></button>
-            <button type="button" onclick="applyShiftPreset('07:00','13:30')" class="rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 p-2 text-[11px] font-bold text-slate-800 cursor-pointer">الشتوي<br/><span class="tabular-nums">07:00 - 13:30</span></button>
-            <button type="button" onclick="applyShiftPreset('09:30','14:30')" class="rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 p-2 text-[11px] font-bold text-slate-800 cursor-pointer">رمضان<br/><span class="tabular-nums">09:30 - 14:30</span></button>
+          <p class="text-xs font-bold text-slate-700 mb-2">نظام الدوام الرسمي (يحسب نهاية الدوام تلقائياً حسب يوم الأسبوع):</p>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <button type="button" onclick="applyScheduleSystem('summer')" class="rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 p-2.5 text-[11px] font-bold text-amber-900 text-right cursor-pointer">
+              <div class="text-xs mb-1">☀️ النظام الصيفي</div>
+              <div>بدء: <span class="tabular-nums">06:15</span></div>
+              <div class="text-[10px] font-semibold">أحد/اثنين: <span class="tabular-nums">12:45</span></div>
+              <div class="text-[10px] font-semibold">ثلاثاء/أربعاء/خميس: <span class="tabular-nums">11:55</span></div>
+            </button>
+            <button type="button" onclick="applyScheduleSystem('winter')" class="rounded-xl border border-sky-200 bg-sky-50 hover:bg-sky-100 p-2.5 text-[11px] font-bold text-sky-900 text-right cursor-pointer">
+              <div class="text-xs mb-1">❄️ النظام الشتوي</div>
+              <div>بدء: <span class="tabular-nums">06:45</span></div>
+              <div class="text-[10px] font-semibold">أحد/اثنين: <span class="tabular-nums">13:15</span></div>
+              <div class="text-[10px] font-semibold">ثلاثاء/أربعاء/خميس: <span class="tabular-nums">12:25</span></div>
+            </button>
+            <button type="button" onclick="applyScheduleSystem('ramadan')" class="rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 p-2.5 text-[11px] font-bold text-emerald-900 text-right cursor-pointer">
+              <div class="text-xs mb-1">🌙 رمضان الكريم</div>
+              <div>بدء: <span class="tabular-nums">09:00</span></div>
+              <div class="text-[10px] font-semibold">أحد/اثنين: <span class="tabular-nums">13:20</span></div>
+              <div class="text-[10px] font-semibold">ثلاثاء/أربعاء/خميس: <span class="tabular-nums">12:30</span></div>
+            </button>
           </div>
+          <input type="hidden" id="setScheduleSystem" value="winter" />
+        </div>
         </div>
 
         <div class="grid grid-cols-2 gap-3">
@@ -828,15 +816,6 @@
           </div>
         </div>
 
-        <section class="rounded-2xl border border-indigo-200 bg-indigo-50/60 p-3.5 space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div><h3 class="text-sm font-extrabold text-indigo-950">🗓️ التقويم السنوي للدوام الرسمي</h3>
-            <p class="text-[11px] text-indigo-800 mt-1">يمكنك إضافة أكثر من فترة صيفية أو شتوية، وفترة رمضان، وتحديد تاريخ بداية ونهاية كل فترة.</p></div>
-            <button type="button" onclick="addSchedulePeriod()" class="rounded-lg bg-indigo-700 px-3 py-2 text-xs font-bold text-white">＋ إضافة فترة</button>
-          </div>
-          <div id="schedulePeriodsEditor" class="space-y-2"></div>
-          <p class="text-[10px] text-slate-500">التواريخ خارج الفترات تستخدم النظام الافتراضي.</p>
-        </section>
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">فترة السماح الصباحي (دقائق)</label>
@@ -903,10 +882,6 @@
         <div>
           <label class="block text-xs font-bold text-slate-700 mb-1">رقم الهوية (10 أرقام)</label>
           <input id="addId" type="text" pattern="\d*" maxlength="10" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums text-right focus:border-huduri-600 focus:outline-none" />
-        </div>
-        <div>
-          <label class="block text-xs font-bold text-slate-700 mb-1">🎓 تخصص المعلم</label>
-          <input id="addSpecialty" type="text" placeholder="مثال: الكفايات اللغوية" class="w-full rounded-xl border border-indigo-200 bg-indigo-50/40 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none" />
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
@@ -998,82 +973,10 @@
     </div>
   </div>
 
-
-  <!-- المساءلة الشهرية: فتح النموذج المستضاف في مستودع المستخدم -->
-  <div id="monthlyAccountabilityModal" class="hidden fixed inset-0 z-[90] bg-slate-950/70 p-2 sm:p-5 no-print">
-    <div class="mx-auto flex h-full max-w-7xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
-      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-violet-50 px-4 py-3">
-        <div>
-          <h2 class="text-sm font-extrabold text-violet-950">📄 نموذج المساءلة</h2>
-          <p class="mt-1 text-[11px] text-slate-600">النموذج المستضاف في مستودعك — أدخل البيانات واطبع ورقة A4 من داخل النموذج.</p>
-        </div>
-        <div class="flex items-center gap-2">
-          <a href="https://school1school2-stack.github.io/Omar1/" target="_blank" rel="noopener" class="rounded-lg bg-violet-600 px-3 py-1.5 text-xs font-bold text-white">فتح في صفحة مستقلة ↗</a>
-          <button type="button" onclick="closeMonthlyAccountability()" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700">إغلاق ✕</button>
-        </div>
-      </div>
-      <div class="min-h-0 flex-1 bg-slate-100 p-1 sm:p-2">
-        <iframe id="accountabilityFormFrame" src="https://school1school2-stack.github.io/Omar1/" title="نموذج المساءلة المستضاف" class="h-full w-full rounded-lg border-0 bg-white" loading="lazy" allow="clipboard-read; clipboard-write"></iframe>
-      </div>
-    </div>
-  </div>
-
   <!-- ========================= حاوية الإشعارات السريعة (Toast) ========================= -->
   <div id="toastContainer" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[70] flex flex-col gap-2 pointer-events-none no-print"></div>
 
   <script>
-
-    // ========================= نموذج المساءلة المستضاف =========================
-    const ACCOUNTABILITY_ORIGIN = 'https://school1school2-stack.github.io';
-
-    function buildAccountabilityTeacherPayload() {
-      const map = buildCumulativeMap();
-      return Object.values(map).map(entry => ({
-        key: entry.key,
-        name: entry.name || '',
-        id: entry.id || '',
-        history: (entry.history || []).map(h => ({
-          dayKey: h.dayKey || '',
-          dayLabel: h.dayLabel || '',
-          lateMin: Number(h.metrics?.lateMin) || 0,
-          earlyMin: Number(h.metrics?.earlyMin) || 0,
-          status: h.rec?.status || ''
-        }))
-      })).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
-    }
-
-    function sendAccountabilityTeachers() {
-      const frame = document.getElementById('accountabilityFormFrame');
-      if (!frame?.contentWindow) return;
-      frame.contentWindow.postMessage({
-        type: 'HUDURI_ACCOUNTABILITY_DATA',
-        teachers: buildAccountabilityTeacherPayload()
-      }, ACCOUNTABILITY_ORIGIN);
-    }
-
-    window.addEventListener('message', event => {
-      if (event.origin !== ACCOUNTABILITY_ORIGIN) return;
-      if (event.data?.type === 'HUDURI_ACCOUNTABILITY_READY') sendAccountabilityTeachers();
-    });
-
-    function openMonthlyAccountability() {
-      const modal = document.getElementById('monthlyAccountabilityModal');
-      const frame = document.getElementById('accountabilityFormFrame');
-      if (frame) {
-        if (!frame.dataset.accountabilityBound) {
-          frame.addEventListener('load', sendAccountabilityTeachers);
-          frame.dataset.accountabilityBound = '1';
-        }
-        if (!frame.getAttribute('src')) frame.src = 'https://school1school2-stack.github.io/Omar1/';
-      }
-      modal.classList.remove('hidden');
-      setTimeout(sendAccountabilityTeachers, 700);
-    }
-
-    function closeMonthlyAccountability() {
-      document.getElementById('monthlyAccountabilityModal').classList.add('hidden');
-    }
-
     if (window.pdfjsLib) {
       window.pdfjsLib.GlobalWorkerOptions.workerSrc =
         'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
@@ -1180,6 +1083,9 @@
       } catch (e) {
         console.warn('localStorage save error:', e);
       }
+      if (firestoreDocRef && !isSyncingFromCloud) {
+        scheduleFirestorePush();
+      }
     }
 
     function loadState() {
@@ -1200,23 +1106,43 @@
       } catch (e) {
         console.warn('localStorage load error:', e);
       }
-      if (!Object.keys(state.days || {}).length) {
+
+      if (!state.days || Object.keys(state.days).length === 0) {
         const sample = buildDefaultThursdaySample();
         state.days = { [sample.dayKey]: sample };
         state.activeDayKey = sample.dayKey;
+      } else if (!state.days[state.activeDayKey]) {
+        state.activeDayKey = Object.keys(state.days).sort().reverse()[0];
       }
-      Object.values(state.days).forEach((d) => {
-        (d.records || []).forEach((r) => {
-          const cid = normalizeDigits(r.id || '').replace(/\D/g, '');
-          if (cid && r.name && !r.name.includes('رات') && !r.name.startsWith('معلم (')) {
-            MASTER_TEACHER_NAMES_BY_ID[cid] = MASTER_TEACHER_NAMES_BY_ID[cid] || r.name;
-          }
-        });
-      });
     }
+    // ========================= إعدادات المزامنة السحابية (Cloud Firestore - مشروع aomar1) =========================
+    const FIREBASE_CONFIG = {
+      apiKey: 'AIzaSyAV5jD5las1gIbQ-haeVLKOowv8ZhA1SP4',
+      authDomain: 'aomar1.firebaseapp.com',
+      projectId: 'aomar1',
+      storageBucket: 'aomar1.firebasestorage.app',
+      messagingSenderId: '668977715136',
+      appId: '1:668977715136:web:f98a95adb6d6b175375a25',
+    };
 
-    // ========================= إعدادات المزامنة السحابية =========================
+    let firestoreDb = null;
     let firestoreDocRef = null;
+    let firestoreDaysCol = null;
+    let isSyncingFromCloud = false;
+    let cloudPushTimer = null;
+
+    try {
+      if (window.firebase && !window.firebase.apps.length) {
+        window.firebase.initializeApp(FIREBASE_CONFIG);
+      }
+      if (window.firebase && window.firebase.firestore) {
+        firestoreDb = window.firebase.firestore();
+        firestoreDocRef = firestoreDb.collection('huduri_data').doc('main_state');
+        firestoreDaysCol = firestoreDocRef.collection('days');
+      }
+    } catch (e) {
+      console.warn('Firebase init error:', e);
+    }
 
     function getCloudConfig() {
       try {
@@ -1229,7 +1155,12 @@
     function updateCloudBadge(status, label) {
       const badge = document.getElementById('cloudSyncBadge');
       if (!badge) return;
-      badge.textContent = label || (status === 'synced' ? 'متصل بالسحابة' : 'محفوظ محلياً');
+      badge.textContent = label || (status === 'synced' ? 'متصل بـ Firestore' : 'محفوظ محلياً');
+    }
+
+    function scheduleFirestorePush() {
+      if (cloudPushTimer) clearTimeout(cloudPushTimer);
+      cloudPushTimer = setTimeout(() => { pushStateToCloud(false); }, 600);
     }
 
     function openCloudSyncModal() {
@@ -1245,19 +1176,50 @@
       const url = (document.getElementById('cloudEndpointInput')?.value || '').trim();
       const autoSync = !!document.getElementById('cloudAutoSyncCheck')?.checked;
       localStorage.setItem(CLOUD_CFG_KEY, JSON.stringify({ url, autoSync }));
-      updateCloudBadge(url ? 'synced' : 'local', url ? 'مرتبط بالسحابة' : 'محفوظ محلياً');
+      updateCloudBadge(firestoreDocRef || url ? 'synced' : 'local', firestoreDocRef ? 'متصل بـ Firestore' : (url ? 'مرتبط بالسحابة' : 'محفوظ محلياً'));
       closeModal('cloudSyncModal');
       showToast('تم حفظ إعدادات المزامنة السحابية.', 'success');
     }
 
     function disconnectCloudSync() {
       localStorage.removeItem(CLOUD_CFG_KEY);
-      updateCloudBadge('local', 'محفوظ محلياً');
+      updateCloudBadge(firestoreDocRef ? 'synced' : 'local', firestoreDocRef ? 'متصل بـ Firestore' : 'محفوظ محلياً');
       closeModal('cloudSyncModal');
-      showToast('تم إلغاء الربط السحابي.', 'info');
+      showToast('تم إلغاء رابط REST المخصص.', 'info');
     }
 
     async function pushStateToCloud(notify = false) {
+      if (firestoreDocRef && firestoreDaysCol) {
+        try {
+          updateCloudBadge('syncing', 'جارٍ الرفع...');
+          const batch = firestoreDb.batch();
+          const metaPayload = {
+            settings: state.settings,
+            activeDayKey: state.activeDayKey,
+            hiddenTeacherKeys: state.hiddenTeacherKeys || [],
+            updatedAt: Date.now(),
+          };
+          batch.set(firestoreDocRef, metaPayload, { merge: true });
+
+          const dayEntries = Object.entries(state.days || {});
+          for (const [dk, dayObj] of dayEntries) {
+            if (!dk || !dayObj) continue;
+            const cleanDay = JSON.parse(JSON.stringify(dayObj));
+            delete cleanDay.sourcePageImages;
+            batch.set(firestoreDaysCol.doc(dk), cleanDay, { merge: true });
+          }
+          await batch.commit();
+          updateCloudBadge('synced', 'متزامن مع Firestore');
+          if (notify) showToast(`تم رفع ${dayEntries.length} يوم إلى سحابة Firestore بنجاح.`, 'success');
+          return;
+        } catch (e) {
+          console.error('Firestore push error:', e);
+          updateCloudBadge('error', 'خطأ في الرفع');
+          if (notify) showToast('تعذر الرفع إلى Firestore: ' + (e.message || ''), 'error');
+          return;
+        }
+      }
+
       const cfg = getCloudConfig();
       if (!cfg.url) { if (notify) showToast('أدخل رابط قاعدة البيانات السحابية أولاً.', 'warning'); return; }
       try {
@@ -1273,6 +1235,37 @@
     }
 
     async function pullStateFromCloud(notify = false) {
+      if (firestoreDocRef && firestoreDaysCol) {
+        try {
+          updateCloudBadge('syncing', 'جارٍ السحب...');
+          const [metaSnap, daysSnap] = await Promise.all([firestoreDocRef.get(), firestoreDaysCol.get()]);
+          isSyncingFromCloud = true;
+          if (metaSnap.exists) {
+            const meta = metaSnap.data() || {};
+            if (meta.settings) state.settings = { ...state.settings, ...meta.settings };
+            if (Array.isArray(meta.hiddenTeacherKeys)) state.hiddenTeacherKeys = meta.hiddenTeacherKeys;
+            if (meta.activeDayKey) state.activeDayKey = meta.activeDayKey;
+          }
+          if (!daysSnap.empty) {
+            daysSnap.forEach((doc) => {
+              const d = doc.data();
+              if (d && d.dayKey) state.days[d.dayKey] = d;
+            });
+          }
+          saveState();
+          renderAll();
+          isSyncingFromCloud = false;
+          updateCloudBadge('synced', 'متزامن مع Firestore');
+          if (notify) showToast(`تم سحب البيانات بنجاح (${Object.keys(state.days).length} يوم).`, 'success');
+          return;
+        } catch (e) {
+          isSyncingFromCloud = false;
+          console.error('Firestore pull error:', e);
+          if (notify) showToast('تعذر السحب من Firestore.', 'error');
+          return;
+        }
+      }
+
       const cfg = getCloudConfig();
       if (!cfg.url) { if (notify) showToast('أدخل رابط قاعدة البيانات السحابية أولاً.', 'warning'); return; }
       try {
@@ -1290,7 +1283,43 @@
       }
     }
 
-    function startFirestoreRealtimeListener() {}
+    function startFirestoreRealtimeListener() {
+      if (!firestoreDocRef || !firestoreDaysCol) return;
+      firestoreDocRef.onSnapshot((snap) => {
+        if (!snap.exists || snap.metadata.hasPendingWrites) return;
+        const meta = snap.data() || {};
+        isSyncingFromCloud = true;
+        if (meta.settings) state.settings = { ...state.settings, ...meta.settings };
+        if (Array.isArray(meta.hiddenTeacherKeys)) state.hiddenTeacherKeys = meta.hiddenTeacherKeys;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        isSyncingFromCloud = false;
+        renderAll();
+        updateCloudBadge('synced', 'متزامن مع Firestore');
+      }, (err) => console.warn('Firestore meta listener:', err));
+
+      firestoreDaysCol.onSnapshot((snap) => {
+        if (snap.metadata.hasPendingWrites) return;
+        let changed = false;
+        snap.docChanges().forEach((change) => {
+          const d = change.doc.data();
+          if (!d || !d.dayKey) return;
+          if (change.type === 'added' || change.type === 'modified') {
+            state.days[d.dayKey] = d;
+            changed = true;
+          } else if (change.type === 'removed') {
+            delete state.days[d.dayKey];
+            changed = true;
+          }
+        });
+        if (changed) {
+          isSyncingFromCloud = true;
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          isSyncingFromCloud = false;
+          renderAll();
+          updateCloudBadge('synced', 'متزامن مع Firestore');
+        }
+      }, (err) => console.warn('Firestore days listener:', err));
+    }
 
     // قائمة المصرح لهم بالدخول إلى لوحة المسؤول (المسؤول + مدير المدرسة)
     const ADMIN_AUTH_KEY = 'huduri_admin_auth';
@@ -1529,7 +1558,6 @@
     let state = {
       settings: {
         scheduleSystem: 'winter',
-        schedulePeriods: [],
         shiftStart: '06:45',
         shiftEnd: '13:15',
         graceMins: 0,
@@ -1568,31 +1596,24 @@
     };
 
     function getShiftForDayKey(dayKey, systemKey = null) {
-      let selectedSystem = systemKey || state.settings.scheduleSystem || 'winter';
-      let customPeriod = null;
-      if (!systemKey && dayKey && Array.isArray(state.settings.schedulePeriods)) {
-        customPeriod = state.settings.schedulePeriods.find(p => p && p.from && p.to && dayKey >= p.from && dayKey <= p.to);
-        if (customPeriod) selectedSystem = customPeriod.system || 'winter';
-      }
-      const sys = SCHEDULE_PRESETS[selectedSystem] || SCHEDULE_PRESETS.winter;
+      const sys = SCHEDULE_PRESETS[systemKey || state.settings.scheduleSystem || 'winter'] || SCHEDULE_PRESETS.winter;
       let isTueWedThu = false;
       if (dayKey && /^\d{4}-\d{2}-\d{2}$/.test(dayKey)) {
         const dt = new Date(`${dayKey}T12:00:00`);
-        const dow = dt.getDay();
+        const dow = dt.getDay(); // 0=الأحد, 1=الاثنين, 2=الثلاثاء, 3=الأربعاء, 4=الخميس
         if (dow === 2 || dow === 3 || dow === 4) isTueWedThu = true;
       }
       return {
-        start: customPeriod ? (customPeriod.start || sys.start) : sys.start,
-        end: customPeriod ? (isTueWedThu ? (customPeriod.endTueWedThu || sys.endTueWedThu) : (customPeriod.endSunMon || sys.endSunMon)) : (isTueWedThu ? sys.endTueWedThu : sys.endSunMon),
-        systemName: customPeriod ? (customPeriod.label || sys.name) : sys.name,
-        isCalendarPeriod: !!customPeriod,
+        start: sys.start,
+        end: isTueWedThu ? sys.endTueWedThu : sys.endSunMon,
+        systemName: sys.name,
         dayGroupLabel: isTueWedThu ? 'ثلاثاء/أربعاء/خميس' : 'أحد/اثنين',
       };
     }
 
     function getOfficialShift(dayObj) {
       if (dayObj && dayObj.dayKey) {
-        return getShiftForDayKey(dayObj.dayKey);
+        return getShiftForDayKey(dayObj.dayKey, state.settings.scheduleSystem || 'winter');
       }
       return {
         start: (dayObj && dayObj.shiftStart) || state.settings.shiftStart || '06:45',
@@ -1628,7 +1649,7 @@
       }
 
       let lateMin = mathLate, earlyMin = mathEarly;
-      if (state.settings.calcMode === 'pdf_first' && !rec.manualOverride && !shift.isCalendarPeriod) {
+      if (state.settings.calcMode === 'pdf_first' && !rec.manualOverride) {
         if (typeof rec.pdfLate === 'number') lateMin = rec.pdfLate;
         if (typeof rec.pdfEarly === 'number') earlyMin = rec.pdfEarly;
       }
@@ -2580,7 +2601,6 @@
                 </button>
                 <div class="min-w-0">
                   <button onclick="openDetailModal('${escapeHtml(rec.rowId)}')" class="block text-right font-bold text-slate-800 hover:text-huduri-700 truncate cursor-pointer">${escapeHtml(rec.name)}</button>
-                  <button onclick="openEditModal('${escapeHtml(rec.rowId)}')" title="إضافة أو تعديل تخصص المعلم" class="block text-right text-[10px] ${rec.specialty ? 'text-indigo-700' : 'text-slate-400'} hover:text-indigo-800 cursor-pointer">🎓 ${escapeHtml(rec.specialty || 'إضافة التخصص')}</button>
                   <div class="flex items-center gap-1 text-[10px] text-slate-400">
                     <span class="tabular-nums">${escapeHtml(rec.id || '-')}</span>
                     ${rec.id ? `<button onclick="copyText('${escapeHtml(rec.id)}', 'تم نسخ رقم الهوية')" class="hover:text-huduri-700 cursor-pointer" title="نسخ رقم الهوية">📋</button>` : ''}
@@ -2753,7 +2773,6 @@
       document.getElementById('editModalSub').textContent = `${state.days[state.activeDayKey].label} • الهوية: ${rec.id || '-'}`;
       document.getElementById('editName').value = rec.name || '';
       document.getElementById('editNationalId').value = rec.id || '';
-      document.getElementById('editSpecialty').value = rec.specialty || '';
       document.getElementById('editStatus').value = rec.status || 'present';
       document.getElementById('editLeaveLabel').value = rec.leaveLabel || '';
       document.getElementById('editCheckIn').value = rec.checkIn || '';
@@ -2820,10 +2839,6 @@
       const rec = findRowById(rowId); if (!rec) return;
       rec.name = document.getElementById('editName').value.trim() || rec.name;
       rec.id = normalizeDigits(document.getElementById('editNationalId').value).replace(/\D/g, '');
-      const teacherSpecialty = document.getElementById('editSpecialty').value.trim();
-      const teacherKey = getTeacherIdentityKey(rec);
-      Object.values(state.days || {}).forEach((savedDay) => (savedDay.records || []).forEach((savedRec) => { if (getTeacherIdentityKey(savedRec) === teacherKey) savedRec.specialty = teacherSpecialty; }));
-      rec.specialty = teacherSpecialty;
       rec.status = document.getElementById('editStatus').value;
       rec.leaveLabel = rec.status === 'present'
         ? (document.getElementById('editHasPerm').checked ? (document.getElementById('editPermType').value.trim() || 'شخصي - طارئ') : '')
@@ -2939,79 +2954,6 @@
       openModal('detailModal');
     }
 
-    function formatUmmAlQuraDate(dateValue) {
-      if (!dateValue) return 'سيظهر التاريخ الهجري الرسمي بعد اختيار التاريخ الميلادي';
-      const parts = dateValue.split('-').map(Number);
-      if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) return '';
-      // Noon avoids timezone shifts when converting the selected Gregorian calendar date.
-      const date = new Date(parts[0], parts[1] - 1, parts[2], 12, 0, 0);
-      try {
-        return new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura', {
-          day: 'numeric', month: 'long', year: 'numeric'
-        }).format(date) + ' هـ';
-      } catch (e) {
-        return 'تعذر عرض التاريخ الهجري في هذا المتصفح';
-      }
-    }
-
-    function updateSchedulePeriodHijriLabels() {
-      document.querySelectorAll('#schedulePeriodsEditor [data-field="from"], #schedulePeriodsEditor [data-field="to"]').forEach(input => {
-        const label = input.closest('label');
-        if (!label) return;
-        let hint = label.querySelector('.hijri-date-hint');
-        if (!hint) {
-          hint = document.createElement('span');
-          hint.className = 'hijri-date-hint block mt-1 text-[10px] font-semibold text-indigo-700';
-          input.insertAdjacentElement('afterend', hint);
-        }
-        hint.textContent = formatUmmAlQuraDate(input.value);
-      });
-    }
-
-    function renderSchedulePeriodsEditor() {
-      const host = document.getElementById('schedulePeriodsEditor');
-      if (!host) return;
-      const periods = Array.isArray(state.settings.schedulePeriods) ? state.settings.schedulePeriods : [];
-      host.innerHTML = periods.map((p, i) => {
-        const preset = SCHEDULE_PRESETS[p.system || 'winter'] || SCHEDULE_PRESETS.winter;
-        return `<div class="rounded-xl border border-indigo-100 bg-white p-3" data-period-index="${i}">
-          <div class="flex items-center justify-between gap-2 mb-2"><strong class="text-xs text-slate-800">الفترة ${i+1}</strong>
-          <button type="button" onclick="removeSchedulePeriod(${i})" class="rounded-lg bg-rose-50 px-2.5 py-1.5 text-[11px] font-bold text-rose-700">حذف الفترة</button></div>
-          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
-            <label class="text-[10px] font-bold text-slate-600">نوع الدوام<select data-field="system" class="mt-1 w-full rounded-lg border border-slate-300 p-2 text-xs">
-              <option value="summer" ${p.system==='summer'?'selected':''}>صيفي</option><option value="winter" ${p.system==='winter'?'selected':''}>شتوي</option><option value="ramadan" ${p.system==='ramadan'?'selected':''}>رمضان</option></select></label>
-            <label class="text-[10px] font-bold text-slate-600">من تاريخ (ميلادي)<input data-field="from" type="date" value="${p.from||''}" class="mt-1 w-full min-w-0 rounded-lg border border-slate-300 p-2 text-xs"></label>
-            <label class="text-[10px] font-bold text-slate-600">إلى تاريخ (ميلادي)<input data-field="to" type="date" value="${p.to||''}" class="mt-1 w-full min-w-0 rounded-lg border border-slate-300 p-2 text-xs"></label>
-            <label class="text-[10px] font-bold text-slate-600">بداية الدوام<input data-field="start" type="time" value="${p.start||preset.start}" class="mt-1 w-full rounded-lg border border-slate-300 p-2 text-xs"></label>
-            <label class="text-[10px] font-bold text-slate-600">نهاية الأحد/الاثنين<input data-field="endSunMon" type="time" value="${p.endSunMon||preset.endSunMon}" class="mt-1 w-full rounded-lg border border-slate-300 p-2 text-xs"></label>
-            <label class="text-[10px] font-bold text-slate-600">نهاية الثلاثاء/الأربعاء/الخميس<input data-field="endTueWedThu" type="time" value="${p.endTueWedThu||preset.endTueWedThu}" class="mt-1 w-full rounded-lg border border-slate-300 p-2 text-xs"></label>
-          </div></div>`;
-      }).join('') || '<p class="rounded-lg bg-white p-3 text-center text-xs text-slate-500">لم تضف فترات بعد.</p>';
-      updateSchedulePeriodHijriLabels();
-    }
-    document.addEventListener('input', event => {
-      if (event.target.matches('#schedulePeriodsEditor [data-field="from"], #schedulePeriodsEditor [data-field="to"]')) {
-        updateSchedulePeriodHijriLabels();
-      }
-    });
-
-    function addSchedulePeriod() {
-      if (!Array.isArray(state.settings.schedulePeriods)) state.settings.schedulePeriods = [];
-      state.settings.schedulePeriods.push({system:'summer',from:'',to:'',start:'06:15',endSunMon:'12:45',endTueWedThu:'11:55'});
-      renderSchedulePeriodsEditor();
-    }
-    function removeSchedulePeriod(index) {
-      state.settings.schedulePeriods.splice(index,1);
-      renderSchedulePeriodsEditor();
-    }
-    function readSchedulePeriodsEditor() {
-      return [...document.querySelectorAll('#schedulePeriodsEditor [data-period-index]')].map(card => {
-        const get = f => card.querySelector(`[data-field="${f}"]`)?.value || '';
-        const system = get('system');
-        return {system,label:SCHEDULE_PRESETS[system]?.name || 'دوام مخصص',from:get('from'),to:get('to'),start:get('start'),endSunMon:get('endSunMon'),endTueWedThu:get('endTueWedThu')};
-      }).filter(p => p.from && p.to && p.from <= p.to);
-    }
-
     function openSettingsModal() {
       closeAllDropdowns();
       const curSys = state.settings.scheduleSystem || 'winter';
@@ -3022,7 +2964,6 @@
       document.getElementById('setGrace').value = state.settings.graceMins;
       document.getElementById('setDeductMins').value = state.settings.deductThresholdMins;
       document.getElementById('setSchoolName').value = state.settings.defaultSchool;
-      renderSchedulePeriodsEditor();
       document.querySelectorAll('input[name="calcMode"]').forEach((el) => { el.checked = el.value === state.settings.calcMode; });
       document.querySelectorAll('input[name="permMode"]').forEach((el) => { el.checked = el.value === state.settings.permMode; });
       openModal('settingsModal');
@@ -3041,17 +2982,6 @@
     function saveSettings(event) {
       event.preventDefault();
       state.settings.scheduleSystem = document.getElementById('setScheduleSystem')?.value || 'winter';
-      const periods = readSchedulePeriodsEditor();
-      for (let i = 0; i < periods.length; i++) {
-        const q = periods[i];
-        if (!q.from || !q.to || q.from > q.to || !q.start || !q.endSunMon || !q.endTueWedThu) {
-          showToast(`تحقق من التواريخ والأوقات في الفترة ${i+1}.`, 'error'); return;
-        }
-        if (periods.some((other, j) => j !== i && q.from <= other.to && q.to >= other.from)) {
-          showToast(`الفترة ${i+1} تتداخل مع فترة أخرى.`, 'error'); return;
-        }
-      }
-      state.settings.schedulePeriods = periods;
       state.settings.shiftStart = document.getElementById('setShiftStart').value || '06:45';
       state.settings.shiftEnd = document.getElementById('setShiftEnd').value || '13:15';
       state.settings.graceMins = Math.max(0, parseInt(document.getElementById('setGrace').value, 10) || 0);
@@ -3071,7 +3001,7 @@
       const status = document.getElementById('addStatus').value;
       const nextSerial = day.records.reduce((m, r) => Math.max(m, r.serial || 0), 0) + 1;
       day.records.push({
-        rowId: `manual_${Date.now()}_${nextSerial}`, serial: nextSerial, name, id, status, specialty: document.getElementById('addSpecialty').value.trim(),
+        rowId: `manual_${Date.now()}_${nextSerial}`, serial: nextSerial, name, id, status,
         checkIn: status === 'present' ? document.getElementById('addCheckIn').value : '',
         checkOut: status === 'present' ? document.getElementById('addCheckOut').value : '',
         pdfLate: 0, pdfEarly: 0, schoolIn: state.settings.defaultSchool, schoolOut: state.settings.defaultSchool,
