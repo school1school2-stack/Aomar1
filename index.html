@@ -1218,11 +1218,13 @@
       measurementId: "G-ZT8MXQ3MZC"
     };
     let firestoreDocRef = null;
+    let firestoreDaysColRef = null;
     try {
       if (window.firebase) {
         if (!firebase.apps.length) firebase.initializeApp(FIRESTORE_CONFIG);
         const fsDb = firebase.firestore();
         firestoreDocRef = fsDb.collection('huduri_data').doc('main_state');
+        firestoreDaysColRef = firestoreDocRef.collection('days');
       }
     } catch (err) {
       console.warn('Firestore init error:', err);
@@ -1276,14 +1278,31 @@
     async function pushStateToCloud(showMessage = false) {
       updateCloudBadge('saving', 'جارٍ الرفع للسحابة...');
       try {
-        if (firestoreDocRef) {
-          const cleanPayload = JSON.parse(JSON.stringify(state));
+        if (firestoreDocRef && firestoreDaysColRef) {
+          // 1) رفع الإعدادات والبيانات الأساسية فقط في المستند الرئيسي
           await firestoreDocRef.set({
-            ...cleanPayload,
+            settings: state.settings,
+            hiddenTeacherKeys: Array.isArray(state.hiddenTeacherKeys) ? state.hiddenTeacherKeys : [],
+            activeDayKey: state.activeDayKey || '',
+            _mode: 'chunked_v1',
             _updatedAt: Date.now()
           });
-          updateCloudBadge('synced', 'متزامن مع Firestore');
-          if (showMessage) showToast('تم رفع البيانات إلى سحابة aomar1 بنجاح!', 'success');
+
+          // 2) رفع كل يوم في مستند مستقل داخل مجموعة days (بدون حد للحجم)
+          const dayKeys = Object.keys(state.days || {});
+          const batch = firebase.firestore().batch();
+          dayKeys.forEach((dk) => {
+            const cleanDay = JSON.parse(JSON.stringify(state.days[dk]));
+            if (cleanDay && cleanDay.sourcePageImages) {
+              delete cleanDay.sourcePageImages;
+            }
+            const dayRef = firestoreDaysColRef.doc(dk);
+            batch.set(dayRef, { ...cleanDay, _updatedAt: Date.now() });
+          });
+          await batch.commit();
+
+          updateCloudBadge('synced', `متزامن (${dayKeys.length} يوم)`);
+          if (showMessage) showToast(`تم رفع جميع الأيام (${dayKeys.length} يوم) إلى السحابة بنجاح!`, 'success');
           return;
         }
         const cfg = getCloudConfig();
@@ -1308,17 +1327,50 @@
     async function pullStateFromCloud(showMessage = false) {
       updateCloudBadge('saving', 'جارٍ السحب من السحابة...');
       try {
-        let remote = null;
-        if (firestoreDocRef) {
-          const snap = await firestoreDocRef.get();
-          if (snap.exists) remote = snap.data();
-        } else {
-          const cfg = getCloudConfig();
-          if (!cfg.url) return;
-          const res = await fetch(cfg.url, { cache: 'no-store' });
-          if (!res.ok) throw new Error('HTTP ' + res.status);
-          remote = await res.json();
+        if (firestoreDocRef && firestoreDaysColRef) {
+          const [mainSnap, daysSnap] = await Promise.all([
+            firestoreDocRef.get(),
+            firestoreDaysColRef.get()
+          ]);
+
+          const remoteDays = {};
+          if (daysSnap && !daysSnap.empty) {
+            daysSnap.forEach((doc) => {
+              remoteDays[doc.id] = doc.data();
+            });
+          } else if (mainSnap.exists && mainSnap.data()?.days) {
+            Object.assign(remoteDays, mainSnap.data().days);
+          }
+
+          if (Object.keys(remoteDays).length === 0) {
+            if (showMessage) showToast('لا توجد بيانات مرفوعة بعد في السحابة.', 'info');
+            updateCloudBadge('synced', 'متصل بـ Firestore');
+            return;
+          }
+
+          const mainData = mainSnap.exists ? mainSnap.data() : {};
+          isApplyingRemoteState = true;
+          state = {
+            ...state,
+            settings: { ...state.settings, ...(mainData.settings || {}) },
+            hiddenTeacherKeys: Array.isArray(mainData.hiddenTeacherKeys) ? mainData.hiddenTeacherKeys : [],
+            days: remoteDays,
+            activeDayKey: (mainData.activeDayKey && remoteDays[mainData.activeDayKey])
+              ? mainData.activeDayKey
+              : Object.keys(remoteDays).sort().reverse()[0],
+          };
+          saveState();
+          isApplyingRemoteState = false;
+          renderAll();
+          updateCloudBadge('synced', `متزامن (${Object.keys(remoteDays).length} يوم)`);
+          if (showMessage) showToast(`تم سحب ${Object.keys(remoteDays).length} يوم من السحابة بنجاح!`, 'success');
+          return;
         }
+        const cfg = getCloudConfig();
+        if (!cfg.url) return;
+        const res = await fetch(cfg.url, { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const remote = await res.json();
         if (!remote || !remote.days || typeof remote.days !== 'object') {
           if (showMessage) showToast('لا توجد بيانات مرفوعة بعد في السحابة.', 'info');
           updateCloudBadge('synced', 'متصل بـ Firestore');
@@ -1344,26 +1396,26 @@
     }
 
     function startFirestoreRealtimeListener() {
-      if (!firestoreDocRef) return;
-      firestoreDocRef.onSnapshot(
-        (snap) => {
-          if (!snap.exists) {
+      if (!firestoreDocRef || !firestoreDaysColRef) return;
+      firestoreDaysColRef.onSnapshot(
+        (daysSnap) => {
+          if (daysSnap.empty) {
             updateCloudBadge('synced', 'متصل بـ Firestore');
             return;
           }
-          const remote = snap.data();
-          if (!remote || !remote.days || typeof remote.days !== 'object') return;
+          const remoteDays = {};
+          daysSnap.forEach((doc) => {
+            remoteDays[doc.id] = doc.data();
+          });
           isApplyingRemoteState = true;
-          state = {
-            ...state,
-            ...remote,
-            settings: { ...state.settings, ...(remote.settings || {}) },
-            hiddenTeacherKeys: Array.isArray(remote.hiddenTeacherKeys) ? remote.hiddenTeacherKeys : [],
-          };
+          state.days = remoteDays;
+          if (!state.days[state.activeDayKey]) {
+            state.activeDayKey = Object.keys(remoteDays).sort().reverse()[0];
+          }
           saveState();
           isApplyingRemoteState = false;
           renderAll();
-          updateCloudBadge('synced', 'متزامن مع Firestore');
+          updateCloudBadge('synced', `متزامن (${Object.keys(remoteDays).length} يوم)`);
         },
         (err) => {
           console.warn('Firestore snapshot error:', err);
