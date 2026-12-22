@@ -200,8 +200,15 @@
           <button onclick="toggleViewMode()" class="rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-3 py-1.5 text-xs font-bold text-indigo-800 transition cursor-pointer">
             🧮 <span id="viewModeToggleText">المجموع التراكمي لكل الأيام</span>
           </button>
+
+          <button onclick="openMonthlyAccountability()" class="rounded-xl bg-violet-600 hover:bg-violet-700 border border-violet-700 px-3 py-1.5 text-xs font-bold text-white shadow-sm transition cursor-pointer">
+            📄 المساءلة الشهرية
+          </button>
           <button onclick="openAddTeacherModal()" class="rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-3 py-1.5 text-xs font-bold text-emerald-800 transition cursor-pointer">
             ➕ إضافة معلم
+          </button>
+          <button id="restoreHiddenBtn" onclick="restoreHiddenTeachers()" class="hidden rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 px-3 py-1.5 text-xs font-bold text-slate-700 transition cursor-pointer">
+            👁️ إظهار المحجوبين (<span id="hiddenCountBadge">0</span>)
           </button>
           <button onclick="confirmDeleteCurrentDay()" class="rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 px-3 py-1.5 text-xs font-bold text-rose-700 transition cursor-pointer">
             🗑️ حذف اليوم
@@ -219,9 +226,29 @@
             📄
           </div>
           <div>
-            <div class="text-xs sm:text-sm font-bold text-slate-800">أداة رفع تقارير حضوري (PDF)</div>
-            <div class="text-[11px] text-slate-600">اضغط هنا لاختيار ملف أو عدة ملفات PDF أو اسحبها وأفلتها مباشرةً على الصفحة</div>
+          <p class="text-xs font-bold text-slate-700 mb-2">نظام الدوام الرسمي (يحسب نهاية الدوام تلقائياً حسب يوم الأسبوع):</p>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <button type="button" onclick="applyScheduleSystem('summer')" class="rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 p-2.5 text-[11px] font-bold text-amber-900 text-right cursor-pointer">
+              <div class="text-xs mb-1">☀️ النظام الصيفي</div>
+              <div>بدء: <span class="tabular-nums">06:15</span></div>
+              <div class="text-[10px] font-semibold">أحد/اثنين: <span class="tabular-nums">12:45</span></div>
+              <div class="text-[10px] font-semibold">ثلاثاء/أربعاء/خميس: <span class="tabular-nums">11:55</span></div>
+            </button>
+            <button type="button" onclick="applyScheduleSystem('winter')" class="rounded-xl border border-sky-200 bg-sky-50 hover:bg-sky-100 p-2.5 text-[11px] font-bold text-sky-900 text-right cursor-pointer">
+              <div class="text-xs mb-1">❄️ النظام الشتوي</div>
+              <div>بدء: <span class="tabular-nums">06:45</span></div>
+              <div class="text-[10px] font-semibold">أحد/اثنين: <span class="tabular-nums">13:15</span></div>
+              <div class="text-[10px] font-semibold">ثلاثاء/أربعاء/خميس: <span class="tabular-nums">12:25</span></div>
+            </button>
+            <button type="button" onclick="applyScheduleSystem('ramadan')" class="rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 p-2.5 text-[11px] font-bold text-emerald-900 text-right cursor-pointer">
+              <div class="text-xs mb-1">🌙 رمضان الكريم</div>
+              <div>بدء: <span class="tabular-nums">09:00</span></div>
+              <div class="text-[10px] font-semibold">أحد/اثنين: <span class="tabular-nums">13:20</span></div>
+              <div class="text-[10px] font-semibold">ثلاثاء/أربعاء/خميس: <span class="tabular-nums">12:30</span></div>
+            </button>
           </div>
+          <input type="hidden" id="setScheduleSystem" value="winter" />
+        </div>
         </div>
         <button type="button" onclick="openUploadModal('pdf')" class="inline-flex items-center gap-2 rounded-xl bg-huduri-700 hover:bg-huduri-800 px-5 py-2.5 text-xs font-bold text-white shadow-sm transition cursor-pointer">
           ⬆️ اختيار ورفع ملف PDF
@@ -387,14 +414,12 @@
         <button type="submit" class="w-full rounded-xl bg-huduri-700 hover:bg-huduri-800 active:scale-[0.99] py-3 text-sm font-bold text-white shadow-sm transition cursor-pointer">
           عرض تقرير الحضور الخاص بي
         </button>
-
-        <p class="text-center text-[11px] text-slate-500">أدخل رقم هويتك فقط لاستعراض سجل الحضور والتأخر والاستئذان.</p>
       </form>
 
-      <!-- نموذج دخول المسؤول / المدير (الاسم + رقم الهوية) -->
+      <!-- نموذج دخول المسؤول / المدير (الاسم + رقم الهوية + الرقم السري) -->
       <form id="adminLoginForm" onsubmit="handleAdminLogin(event)" class="hidden p-6 space-y-4">
         <div id="adminLoginError" class="hidden rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs font-bold text-rose-700 text-center">
-          ⚠️ الاسم أو رقم الهوية غير صحيح، لا يُسمح بالدخول إلا للمسؤول أو المدير.
+          ⚠️ الاسم أو رقم الهوية أو الرقم السري غير صحيح، لا يُسمح بالدخول إلا للمسؤول أو المدير.
         </div>
 
         <div>
@@ -405,6 +430,11 @@
         <div>
           <label for="adminIdInput" class="block text-xs font-bold text-slate-700 mb-1.5">رقم الهوية</label>
           <input id="adminIdInput" type="password" inputmode="numeric" required autocomplete="off" placeholder="أدخل رقم الهوية (10 أرقام)..." class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm font-bold text-slate-800 tabular-nums text-right focus:border-huduri-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-huduri-500/20" />
+        </div>
+
+        <div>
+          <label for="adminSecretInput" class="block text-xs font-bold text-slate-700 mb-1.5">الرقم السري</label>
+          <input id="adminSecretInput" type="password" required autocomplete="off" placeholder="أدخل الرقم السري..." dir="ltr" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm font-bold text-slate-800 text-center tracking-widest focus:border-huduri-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-huduri-500/20" />
         </div>
 
         <button type="submit" class="w-full rounded-xl bg-huduri-700 hover:bg-huduri-800 active:scale-[0.99] py-3 text-sm font-bold text-white shadow-sm transition cursor-pointer">
@@ -596,6 +626,10 @@
           </div>
         </div>
 
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">🎓 تخصص المعلم</label>
+          <input id="editSpecialty" type="text" placeholder="مثال: الكفايات اللغوية" class="w-full rounded-xl border border-indigo-200 bg-indigo-50/40 px-3 py-2 text-sm font-semibold focus:border-indigo-500 focus:outline-none" />
+        </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">حالة اليوم</label>
@@ -794,6 +828,15 @@
           </div>
         </div>
 
+        <section class="rounded-2xl border border-indigo-200 bg-indigo-50/60 p-3.5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div><h3 class="text-sm font-extrabold text-indigo-950">🗓️ التقويم السنوي للدوام الرسمي</h3>
+            <p class="text-[11px] text-indigo-800 mt-1">يمكنك إضافة أكثر من فترة صيفية أو شتوية، وفترة رمضان، وتحديد تاريخ بداية ونهاية كل فترة.</p></div>
+            <button type="button" onclick="addSchedulePeriod()" class="rounded-lg bg-indigo-700 px-3 py-2 text-xs font-bold text-white">＋ إضافة فترة</button>
+          </div>
+          <div id="schedulePeriodsEditor" class="space-y-2"></div>
+          <p class="text-[10px] text-slate-500">التواريخ خارج الفترات تستخدم النظام الافتراضي.</p>
+        </section>
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">فترة السماح الصباحي (دقائق)</label>
@@ -860,6 +903,10 @@
         <div>
           <label class="block text-xs font-bold text-slate-700 mb-1">رقم الهوية (10 أرقام)</label>
           <input id="addId" type="text" pattern="\d*" maxlength="10" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums text-right focus:border-huduri-600 focus:outline-none" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">🎓 تخصص المعلم</label>
+          <input id="addSpecialty" type="text" placeholder="مثال: الكفايات اللغوية" class="w-full rounded-xl border border-indigo-200 bg-indigo-50/40 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none" />
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
@@ -951,10 +998,82 @@
     </div>
   </div>
 
+
+  <!-- المساءلة الشهرية: فتح النموذج المستضاف في مستودع المستخدم -->
+  <div id="monthlyAccountabilityModal" class="hidden fixed inset-0 z-[90] bg-slate-950/70 p-2 sm:p-5 no-print">
+    <div class="mx-auto flex h-full max-w-7xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-violet-50 px-4 py-3">
+        <div>
+          <h2 class="text-sm font-extrabold text-violet-950">📄 نموذج المساءلة</h2>
+          <p class="mt-1 text-[11px] text-slate-600">النموذج المستضاف في مستودعك — أدخل البيانات واطبع ورقة A4 من داخل النموذج.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <a href="https://school1school2-stack.github.io/Omar1/" target="_blank" rel="noopener" class="rounded-lg bg-violet-600 px-3 py-1.5 text-xs font-bold text-white">فتح في صفحة مستقلة ↗</a>
+          <button type="button" onclick="closeMonthlyAccountability()" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700">إغلاق ✕</button>
+        </div>
+      </div>
+      <div class="min-h-0 flex-1 bg-slate-100 p-1 sm:p-2">
+        <iframe id="accountabilityFormFrame" src="https://school1school2-stack.github.io/Omar1/" title="نموذج المساءلة المستضاف" class="h-full w-full rounded-lg border-0 bg-white" loading="lazy" allow="clipboard-read; clipboard-write"></iframe>
+      </div>
+    </div>
+  </div>
+
   <!-- ========================= حاوية الإشعارات السريعة (Toast) ========================= -->
   <div id="toastContainer" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[70] flex flex-col gap-2 pointer-events-none no-print"></div>
 
   <script>
+
+    // ========================= نموذج المساءلة المستضاف =========================
+    const ACCOUNTABILITY_ORIGIN = 'https://school1school2-stack.github.io';
+
+    function buildAccountabilityTeacherPayload() {
+      const map = buildCumulativeMap();
+      return Object.values(map).map(entry => ({
+        key: entry.key,
+        name: entry.name || '',
+        id: entry.id || '',
+        history: (entry.history || []).map(h => ({
+          dayKey: h.dayKey || '',
+          dayLabel: h.dayLabel || '',
+          lateMin: Number(h.metrics?.lateMin) || 0,
+          earlyMin: Number(h.metrics?.earlyMin) || 0,
+          status: h.rec?.status || ''
+        }))
+      })).sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+    }
+
+    function sendAccountabilityTeachers() {
+      const frame = document.getElementById('accountabilityFormFrame');
+      if (!frame?.contentWindow) return;
+      frame.contentWindow.postMessage({
+        type: 'HUDURI_ACCOUNTABILITY_DATA',
+        teachers: buildAccountabilityTeacherPayload()
+      }, ACCOUNTABILITY_ORIGIN);
+    }
+
+    window.addEventListener('message', event => {
+      if (event.origin !== ACCOUNTABILITY_ORIGIN) return;
+      if (event.data?.type === 'HUDURI_ACCOUNTABILITY_READY') sendAccountabilityTeachers();
+    });
+
+    function openMonthlyAccountability() {
+      const modal = document.getElementById('monthlyAccountabilityModal');
+      const frame = document.getElementById('accountabilityFormFrame');
+      if (frame) {
+        if (!frame.dataset.accountabilityBound) {
+          frame.addEventListener('load', sendAccountabilityTeachers);
+          frame.dataset.accountabilityBound = '1';
+        }
+        if (!frame.getAttribute('src')) frame.src = 'https://school1school2-stack.github.io/Omar1/';
+      }
+      modal.classList.remove('hidden');
+      setTimeout(sendAccountabilityTeachers, 700);
+    }
+
+    function closeMonthlyAccountability() {
+      document.getElementById('monthlyAccountabilityModal').classList.add('hidden');
+    }
+
     if (window.pdfjsLib) {
       window.pdfjsLib.GlobalWorkerOptions.workerSrc =
         'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
@@ -971,8 +1090,211 @@
       </div>
     `;
 
+    // ========================= الدوال المساعدة الأساسية =========================
+    let pendingImports = [];
+    const reportState = { period: 'all', type: 'summary', month: '' };
+    const MASTER_TEACHER_NAMES_BY_ID = {};
+    const CLOUD_CFG_KEY = 'huduri_cloud_sync_cfg_v1';
+
+    function normalizeDigits(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+        .replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
+    }
+
+    function normalizeArabic(str) {
+      if (str === null || str === undefined) return '';
+      return normalizeDigits(str)
+        .replace(/[\u064B-\u065F\u0670]/g, '')
+        .replace(/ـ/g, '')
+        .replace(/[أإآ]/g, 'ا')
+        .replace(/ى/g, 'ي')
+        .replace(/ة/g, 'ه')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function timeToMins(t) {
+      if (!t || typeof t !== 'string') return null;
+      const m = normalizeDigits(t).trim().match(/^(\d{1,2}):(\d{2})$/);
+      if (!m) return null;
+      const hh = parseInt(m[1], 10);
+      const mm = parseInt(m[2], 10);
+      if (isNaN(hh) || isNaN(mm) || hh < 0 || hh > 23 || mm < 0 || mm > 59) return null;
+      return hh * 60 + mm;
+    }
+
+    function minsToHHMM(mins) {
+      const m = Math.max(0, Math.round(Number(mins) || 0));
+      const hh = Math.floor(m / 60);
+      const mm = m % 60;
+      return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+    }
+
+    function formatClock12(t) {
+      const m = timeToMins(t);
+      if (m === null) return '-';
+      const h24 = Math.floor(m / 60);
+      const mm = m % 60;
+      const suffix = h24 >= 12 ? 'م' : 'ص';
+      const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+      return `${h12}:${String(mm).padStart(2, '0')} ${suffix}`;
+    }
+
+    function normalizeCheckOut24(t) {
+      const m = timeToMins(t);
+      if (m === null) return t || '';
+      const h = Math.floor(m / 60);
+      const mm = m % 60;
+      if (h >= 1 && h <= 5) return `${String(h + 12).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+      return `${String(h).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+    }
+
+    function getTeacherIdentityKey(rec) {
+      const cid = normalizeDigits(rec?.id || '').replace(/\D/g, '');
+      if (cid) return `id_${cid}`;
+      return `name_${normalizeArabic(rec?.name || 'unknown')}`;
+    }
+
+    function updateLastSavedUI() {
+      const el = document.getElementById('lastSavedLabel');
+      if (!el) return;
+      const now = new Date();
+      el.textContent = `آخر تحديث: ${now.toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' })}`;
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        updateLastSavedUI();
+      } catch (e) {
+        console.warn('localStorage save error:', e);
+      }
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            state = {
+              ...state,
+              ...parsed,
+              settings: { ...state.settings, ...(parsed.settings || {}) },
+              days: parsed.days && typeof parsed.days === 'object' ? parsed.days : {},
+              hiddenTeacherKeys: Array.isArray(parsed.hiddenTeacherKeys) ? parsed.hiddenTeacherKeys : [],
+            };
+          }
+        }
+      } catch (e) {
+        console.warn('localStorage load error:', e);
+      }
+      if (!Object.keys(state.days || {}).length) {
+        const sample = buildDefaultThursdaySample();
+        state.days = { [sample.dayKey]: sample };
+        state.activeDayKey = sample.dayKey;
+      }
+      Object.values(state.days).forEach((d) => {
+        (d.records || []).forEach((r) => {
+          const cid = normalizeDigits(r.id || '').replace(/\D/g, '');
+          if (cid && r.name && !r.name.includes('رات') && !r.name.startsWith('معلم (')) {
+            MASTER_TEACHER_NAMES_BY_ID[cid] = MASTER_TEACHER_NAMES_BY_ID[cid] || r.name;
+          }
+        });
+      });
+    }
+
+    // ========================= إعدادات المزامنة السحابية =========================
+    let firestoreDocRef = null;
+
+    function getCloudConfig() {
+      try {
+        const raw = localStorage.getItem(CLOUD_CFG_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (_) {}
+      return { url: '', autoSync: false };
+    }
+
+    function updateCloudBadge(status, label) {
+      const badge = document.getElementById('cloudSyncBadge');
+      if (!badge) return;
+      badge.textContent = label || (status === 'synced' ? 'متصل بالسحابة' : 'محفوظ محلياً');
+    }
+
+    function openCloudSyncModal() {
+      const cfg = getCloudConfig();
+      const urlEl = document.getElementById('cloudEndpointInput');
+      const autoEl = document.getElementById('cloudAutoSyncCheck');
+      if (urlEl) urlEl.value = cfg.url || '';
+      if (autoEl) autoEl.checked = !!cfg.autoSync;
+      openModal('cloudSyncModal');
+    }
+
+    function saveCloudSyncSettings() {
+      const url = (document.getElementById('cloudEndpointInput')?.value || '').trim();
+      const autoSync = !!document.getElementById('cloudAutoSyncCheck')?.checked;
+      localStorage.setItem(CLOUD_CFG_KEY, JSON.stringify({ url, autoSync }));
+      updateCloudBadge(url ? 'synced' : 'local', url ? 'مرتبط بالسحابة' : 'محفوظ محلياً');
+      closeModal('cloudSyncModal');
+      showToast('تم حفظ إعدادات المزامنة السحابية.', 'success');
+    }
+
+    function disconnectCloudSync() {
+      localStorage.removeItem(CLOUD_CFG_KEY);
+      updateCloudBadge('local', 'محفوظ محلياً');
+      closeModal('cloudSyncModal');
+      showToast('تم إلغاء الربط السحابي.', 'info');
+    }
+
+    async function pushStateToCloud(notify = false) {
+      const cfg = getCloudConfig();
+      if (!cfg.url) { if (notify) showToast('أدخل رابط قاعدة البيانات السحابية أولاً.', 'warning'); return; }
+      try {
+        const payload = JSON.parse(JSON.stringify(state));
+        Object.values(payload.days || {}).forEach((d) => { delete d.sourcePageImages; });
+        const res = await fetch(cfg.url, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        updateCloudBadge('synced', 'مرفوع للسحابة');
+        if (notify) showToast('تم رفع البيانات إلى السحابة بنجاح.', 'success');
+      } catch (e) {
+        if (notify) showToast('تعذر الرفع إلى السحابة.', 'error');
+      }
+    }
+
+    async function pullStateFromCloud(notify = false) {
+      const cfg = getCloudConfig();
+      if (!cfg.url) { if (notify) showToast('أدخل رابط قاعدة البيانات السحابية أولاً.', 'warning'); return; }
+      try {
+        const res = await fetch(cfg.url);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        if (data && data.days) {
+          state = { ...state, ...data, settings: { ...state.settings, ...(data.settings || {}) } };
+          saveState(); renderAll();
+          updateCloudBadge('synced', 'متزامن مع السحابة');
+          if (notify) showToast('تم سحب البيانات من السحابة بنجاح.', 'success');
+        }
+      } catch (e) {
+        if (notify) showToast('تعذر السحب من السحابة.', 'error');
+      }
+    }
+
+    function startFirestoreRealtimeListener() {}
+
     // قائمة المصرح لهم بالدخول إلى لوحة المسؤول (المسؤول + مدير المدرسة)
     const ADMIN_AUTH_KEY = 'huduri_admin_auth';
+    const ADMIN_SECRET_PASS = 'A911O911';
     const AUTHORIZED_ADMINS = [
       { name: 'عمر ابا الخيل', id: '1092296175', displayTitle: 'الأستاذ عمر أبا الخيل' },
       { name: 'عبدالله الشهري', id: '1017791581', displayTitle: 'المدير د/ عبدالله الشهري' },
@@ -1070,6 +1392,7 @@
       event.preventDefault();
       const nameInput = document.getElementById('adminNameInput')?.value || '';
       const idInput = normalizeDigits(document.getElementById('adminIdInput')?.value || '').replace(/\D/g, '');
+      const secretInput = (document.getElementById('adminSecretInput')?.value || '').trim();
       const errBox = document.getElementById('adminLoginError');
 
       const normInput = normalizeAdminName(nameInput);
@@ -1077,7 +1400,7 @@
         (admin) => normalizeAdminName(admin.name) === normInput && admin.id === idInput
       );
 
-      if (matchedAdmin) {
+      if (matchedAdmin && secretInput === ADMIN_SECRET_PASS) {
         sessionStorage.setItem(ADMIN_AUTH_KEY, '1');
         if (errBox) errBox.classList.add('hidden');
         document.documentElement.classList.remove('admin-locked');
@@ -1093,9 +1416,11 @@
       document.documentElement.classList.add('admin-locked');
       const nameEl = document.getElementById('adminNameInput');
       const idEl = document.getElementById('adminIdInput');
+      const secretEl = document.getElementById('adminSecretInput');
       const errBox = document.getElementById('adminLoginError');
       if (nameEl) nameEl.value = '';
       if (idEl) idEl.value = '';
+      if (secretEl) secretEl.value = '';
       if (errBox) errBox.classList.add('hidden');
       showToast('تم تسجيل الخروج وقفل لوحة المسؤول.', 'info');
     }
@@ -1203,6 +1528,8 @@
 
     let state = {
       settings: {
+        scheduleSystem: 'winter',
+        schedulePeriods: [],
         shiftStart: '06:45',
         shiftEnd: '13:15',
         graceMins: 0,
@@ -1212,352 +1539,61 @@
         defaultSchool: MAIN_SCHOOL_DEFAULT,
       },
       days: {},
-      hiddenTeacherKeys: [],
-      activeDayKey: '2026-12-17',
+      activeDayKey: '',
       viewMode: 'daily',
       filter: 'all',
       mobileCards: false,
-      lastSaved: new Date().toISOString(),
+      hiddenTeacherKeys: [],
     };
 
-    let pendingImports = [];
-    let reportState = { period: 'all', type: 'summary', month: '' };
-    let isApplyingRemoteState = false;
-    const CLOUD_CONFIG_KEY = 'huduri_cloud_sync_config_v1';
-    let cloudSaveTimer = null;
-
-    // إعدادات الربط المباشر مع Cloud Firestore (مشروع aomar1)
-    const FIRESTORE_CONFIG = {
-      apiKey: "AIzaSyAV5jD5las1gIbQ-haeVLK0owv8ZhA1SP4",
-      authDomain: "aomar1.firebaseapp.com",
-      projectId: "aomar1",
-      storageBucket: "aomar1.firebasestorage.app",
-      messagingSenderId: "668977715136",
-      appId: "1:668977715136:web:f98a95adb6d6b175375a25",
-      measurementId: "G-ZT8MXQ3MZC"
-    };
-    let firestoreDocRef = null;
-    let firestoreDaysColRef = null;
-    try {
-      if (window.firebase) {
-        if (!firebase.apps.length) firebase.initializeApp(FIRESTORE_CONFIG);
-        const fsDb = firebase.firestore();
-        firestoreDocRef = fsDb.collection('huduri_data').doc('main_state');
-        firestoreDaysColRef = firestoreDocRef.collection('days');
-      }
-    } catch (err) {
-      console.warn('Firestore init error:', err);
-    }
-
-    function getCloudConfig() {
-      try {
-        const raw = localStorage.getItem(CLOUD_CONFIG_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          return { url: (parsed.url || '').trim(), autoSync: parsed.autoSync !== false };
-        }
-      } catch (_) {}
-      return { url: '', autoSync: true };
-    }
-
-    function openCloudSyncModal() {
-      const cfg = getCloudConfig();
-      const urlEl = document.getElementById('cloudEndpointInput');
-      const autoEl = document.getElementById('cloudAutoSyncCheck');
-      if (urlEl) urlEl.value = cfg.url || 'Cloud Firestore (aomar1) — متصل تلقائياً';
-      if (autoEl) autoEl.checked = cfg.autoSync;
-      openModal('cloudSyncModal');
-    }
-
-    function saveCloudSyncSettings() {
-      const rawUrl = (document.getElementById('cloudEndpointInput')?.value || '').trim();
-      const url = rawUrl.startsWith('http') ? rawUrl : '';
-      const autoSync = !!document.getElementById('cloudAutoSyncCheck')?.checked;
-      localStorage.setItem(CLOUD_CONFIG_KEY, JSON.stringify({ url, autoSync }));
-      updateCloudBadge('synced', 'متصل بـ Firestore (aomar1)');
-      showToast('تم حفظ إعدادات الربط السحابي (Firestore).', 'success');
-      closeModal('cloudSyncModal');
-    }
-
-    function disconnectCloudSync() {
-      localStorage.removeItem(CLOUD_CONFIG_KEY);
-      updateCloudBadge('local', 'محفوظ محلياً');
-      showToast('تم إيقاف الرابط المخصص.', 'info');
-    }
-
-    window.scheduleHuduriCloudSave = function () {
-      const cfg = getCloudConfig();
-      if (!cfg.autoSync) return;
-      if (!firestoreDocRef && !cfg.url) return;
-      clearTimeout(cloudSaveTimer);
-      updateCloudBadge('saving', 'جارٍ الحفظ السحابي...');
-      cloudSaveTimer = setTimeout(() => { pushStateToCloud(false); }, 1200);
+    const SCHEDULE_PRESETS = {
+      summer: {
+        name: 'النظام الصيفي',
+        start: '06:15',
+        endSunMon: '12:45',
+        endTueWedThu: '11:55',
+      },
+      winter: {
+        name: 'النظام الشتوي',
+        start: '06:45',
+        endSunMon: '13:15',
+        endTueWedThu: '12:25',
+      },
+      ramadan: {
+        name: 'رمضان الكريم',
+        start: '09:00',
+        endSunMon: '13:20',
+        endTueWedThu: '12:30',
+      },
     };
 
-    async function pushStateToCloud(showMessage = false) {
-      updateCloudBadge('saving', 'جارٍ الرفع للسحابة...');
-      try {
-        if (firestoreDocRef && firestoreDaysColRef) {
-          // 1) رفع الإعدادات والبيانات الأساسية فقط في المستند الرئيسي
-          await firestoreDocRef.set({
-            settings: state.settings,
-            hiddenTeacherKeys: Array.isArray(state.hiddenTeacherKeys) ? state.hiddenTeacherKeys : [],
-            activeDayKey: state.activeDayKey || '',
-            _mode: 'chunked_v1',
-            _updatedAt: Date.now()
-          });
-
-          // 2) رفع كل يوم في مستند مستقل داخل مجموعة days (بدون حد للحجم)
-          const dayKeys = Object.keys(state.days || {});
-          const batch = firebase.firestore().batch();
-          dayKeys.forEach((dk) => {
-            const cleanDay = JSON.parse(JSON.stringify(state.days[dk]));
-            if (cleanDay && cleanDay.sourcePageImages) {
-              delete cleanDay.sourcePageImages;
-            }
-            const dayRef = firestoreDaysColRef.doc(dk);
-            batch.set(dayRef, { ...cleanDay, _updatedAt: Date.now() });
-          });
-          await batch.commit();
-
-          updateCloudBadge('synced', `متزامن (${dayKeys.length} يوم)`);
-          if (showMessage) showToast(`تم رفع جميع الأيام (${dayKeys.length} يوم) إلى السحابة بنجاح!`, 'success');
-          return;
-        }
-        const cfg = getCloudConfig();
-        if (!cfg.url) {
-          if (showMessage) showToast('تعذر الاتصال بـ Firestore.', 'warning');
-          return;
-        }
-        const res = await fetch(cfg.url, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(state),
-        });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        updateCloudBadge('synced', 'متزامن سحابياً');
-        if (showMessage) showToast('تم رفع البيانات إلى السحابة بنجاح!', 'success');
-      } catch (err) {
-        updateCloudBadge('error', 'خطأ في المزامنة');
-        if (showMessage) showToast('تعذر الرفع إلى السحابة، تأكد من الاتصال والصلاحيات.', 'error');
+    function getShiftForDayKey(dayKey, systemKey = null) {
+      let selectedSystem = systemKey || state.settings.scheduleSystem || 'winter';
+      let customPeriod = null;
+      if (!systemKey && dayKey && Array.isArray(state.settings.schedulePeriods)) {
+        customPeriod = state.settings.schedulePeriods.find(p => p && p.from && p.to && dayKey >= p.from && dayKey <= p.to);
+        if (customPeriod) selectedSystem = customPeriod.system || 'winter';
       }
-    }
-
-    async function pullStateFromCloud(showMessage = false) {
-      updateCloudBadge('saving', 'جارٍ السحب من السحابة...');
-      try {
-        if (firestoreDocRef && firestoreDaysColRef) {
-          const [mainSnap, daysSnap] = await Promise.all([
-            firestoreDocRef.get(),
-            firestoreDaysColRef.get()
-          ]);
-
-          const remoteDays = {};
-          if (daysSnap && !daysSnap.empty) {
-            daysSnap.forEach((doc) => {
-              remoteDays[doc.id] = doc.data();
-            });
-          } else if (mainSnap.exists && mainSnap.data()?.days) {
-            Object.assign(remoteDays, mainSnap.data().days);
-          }
-
-          if (Object.keys(remoteDays).length === 0) {
-            if (showMessage) showToast('لا توجد بيانات مرفوعة بعد في السحابة.', 'info');
-            updateCloudBadge('synced', 'متصل بـ Firestore');
-            return;
-          }
-
-          const mainData = mainSnap.exists ? mainSnap.data() : {};
-          isApplyingRemoteState = true;
-          state = {
-            ...state,
-            settings: { ...state.settings, ...(mainData.settings || {}) },
-            hiddenTeacherKeys: Array.isArray(mainData.hiddenTeacherKeys) ? mainData.hiddenTeacherKeys : [],
-            days: remoteDays,
-            activeDayKey: (mainData.activeDayKey && remoteDays[mainData.activeDayKey])
-              ? mainData.activeDayKey
-              : Object.keys(remoteDays).sort().reverse()[0],
-          };
-          saveState();
-          isApplyingRemoteState = false;
-          renderAll();
-          updateCloudBadge('synced', `متزامن (${Object.keys(remoteDays).length} يوم)`);
-          if (showMessage) showToast(`تم سحب ${Object.keys(remoteDays).length} يوم من السحابة بنجاح!`, 'success');
-          return;
-        }
-        const cfg = getCloudConfig();
-        if (!cfg.url) return;
-        const res = await fetch(cfg.url, { cache: 'no-store' });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        const remote = await res.json();
-        if (!remote || !remote.days || typeof remote.days !== 'object') {
-          if (showMessage) showToast('لا توجد بيانات مرفوعة بعد في السحابة.', 'info');
-          updateCloudBadge('synced', 'متصل بـ Firestore');
-          return;
-        }
-        isApplyingRemoteState = true;
-        state = {
-          ...state,
-          ...remote,
-          settings: { ...state.settings, ...(remote.settings || {}) },
-          hiddenTeacherKeys: Array.isArray(remote.hiddenTeacherKeys) ? remote.hiddenTeacherKeys : [],
-        };
-        saveState();
-        isApplyingRemoteState = false;
-        renderAll();
-        updateCloudBadge('synced', 'متزامن مع Firestore');
-        if (showMessage) showToast('تم سحب وتحديث البيانات من سحابة aomar1 بنجاح!', 'success');
-      } catch (err) {
-        isApplyingRemoteState = false;
-        updateCloudBadge('error', 'خطأ في المزامنة');
-        if (showMessage) showToast('تعذر السحب من السحابة.', 'error');
+      const sys = SCHEDULE_PRESETS[selectedSystem] || SCHEDULE_PRESETS.winter;
+      let isTueWedThu = false;
+      if (dayKey && /^\d{4}-\d{2}-\d{2}$/.test(dayKey)) {
+        const dt = new Date(`${dayKey}T12:00:00`);
+        const dow = dt.getDay();
+        if (dow === 2 || dow === 3 || dow === 4) isTueWedThu = true;
       }
-    }
-
-    function startFirestoreRealtimeListener() {
-      if (!firestoreDocRef || !firestoreDaysColRef) return;
-      firestoreDaysColRef.onSnapshot(
-        (daysSnap) => {
-          if (daysSnap.empty) {
-            updateCloudBadge('synced', 'متصل بـ Firestore');
-            return;
-          }
-          const remoteDays = {};
-          daysSnap.forEach((doc) => {
-            remoteDays[doc.id] = doc.data();
-          });
-          isApplyingRemoteState = true;
-          state.days = remoteDays;
-          if (!state.days[state.activeDayKey]) {
-            state.activeDayKey = Object.keys(remoteDays).sort().reverse()[0];
-          }
-          saveState();
-          isApplyingRemoteState = false;
-          renderAll();
-          updateCloudBadge('synced', `متزامن (${Object.keys(remoteDays).length} يوم)`);
-        },
-        (err) => {
-          console.warn('Firestore snapshot error:', err);
-          updateCloudBadge('error', 'تعذر المزامنة الفورية');
-        }
-      );
-    }
-
-    function updateCloudBadge(status, text) {
-      const el = document.getElementById('cloudSyncBadge');
-      if (!el) return;
-      if (status === 'synced') {
-        el.className = 'inline-flex items-center gap-1.5 rounded-full bg-sky-50 hover:bg-sky-100 px-2.5 py-0.5 text-[11px] font-semibold text-sky-700 ring-1 ring-sky-200 transition cursor-pointer';
-        el.innerHTML = `<span class="h-1.5 w-1.5 rounded-full bg-sky-500"></span>${escapeHtml(text || 'متزامن سحابياً')}`;
-      } else if (status === 'saving') {
-        el.className = 'inline-flex items-center gap-1.5 rounded-full bg-amber-50 hover:bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800 ring-1 ring-amber-200 transition cursor-pointer';
-        el.innerHTML = `<span class="h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse"></span>${escapeHtml(text || 'جارٍ الحفظ السحابي...')}`;
-      } else if (status === 'error') {
-        el.className = 'inline-flex items-center gap-1.5 rounded-full bg-rose-50 hover:bg-rose-100 px-2.5 py-0.5 text-[11px] font-semibold text-rose-700 ring-1 ring-rose-200 transition cursor-pointer';
-        el.innerHTML = `<span class="h-1.5 w-1.5 rounded-full bg-rose-500"></span>${escapeHtml(text || 'تعذر الاتصال بالسحابة')}`;
-      } else {
-        el.className = 'inline-flex items-center gap-1.5 rounded-full bg-emerald-50 hover:bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200 transition cursor-pointer';
-        el.innerHTML = escapeHtml(text || 'محفوظ محلياً');
-      }
-    }
-
-    function saveState() {
-      state.lastSaved = new Date().toISOString();
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (err) {}
-      updateLastSavedUI();
-      if (!isApplyingRemoteState && typeof window.scheduleHuduriCloudSave === 'function') {
-        window.scheduleHuduriCloudSave();
-      }
-    }
-
-    function loadState() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed && parsed.days && typeof parsed.days === 'object') {
-            state = {
-              ...state,
-              ...parsed,
-              settings: { ...state.settings, ...(parsed.settings || {}) },
-              hiddenTeacherKeys: Array.isArray(parsed.hiddenTeacherKeys) ? parsed.hiddenTeacherKeys : [],
-            };
-          }
-        }
-      } catch (err) {
-        console.warn('تعذر قراءة التخزين المحلي:', err);
-      }
-      if (!state.days || Object.keys(state.days).length === 0) {
-        const sample = buildDefaultThursdaySample();
-        state.days = { [sample.dayKey]: sample };
-        state.activeDayKey = sample.dayKey;
-        saveState();
-      } else if (!state.days[state.activeDayKey]) {
-        state.activeDayKey = Object.keys(state.days).sort().reverse()[0];
-      }
-    }
-
-    function updateLastSavedUI() {
-      const lbl = document.getElementById('lastSavedLabel');
-      if (!lbl || !state.lastSaved) return;
-      try {
-        const dt = new Date(state.lastSaved);
-        lbl.textContent = `آخر حفظ: ${dt.toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit' })}`;
-      } catch (_) {}
-    }
-
-    function normalizeDigits(str) {
-      if (str === null || str === undefined) return '';
-      return String(str).replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
-    }
-
-    function normalizeArabic(str) {
-      if (str === null || str === undefined) return '';
-      return normalizeDigits(str).replace(/[\u064B-\u065F\u0670\u0640]/g, '').replace(/\u200E|\u200F|\u202A-\u202E/g, '').replace(/\s+/g, ' ').trim();
-    }
-
-    function escapeHtml(str) {
-      return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-    }
-
-    function timeToMins(t) {
-      if (!t || typeof t !== 'string') return null;
-      const m = normalizeDigits(t).trim().match(/^(\d{1,2}):(\d{2})/);
-      if (!m) return null;
-      const h = parseInt(m[1], 10), min = parseInt(m[2], 10);
-      if (isNaN(h) || isNaN(min) || h < 0 || h > 23 || min < 0 || min > 59) return null;
-      return h * 60 + min;
-    }
-
-    function minsToHHMM(mins) {
-      const m = Math.max(0, Math.round(Number(mins) || 0));
-      return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-    }
-
-    function formatClock12(t) {
-      const m = timeToMins(t);
-      if (m === null) return '-';
-      let h = Math.floor(m / 60);
-      const rem = m % 60;
-      const suffix = h >= 12 ? 'م' : 'ص';
-      h = h % 12 || 12;
-      return `${h}:${String(rem).padStart(2, '0')} ${suffix}`;
-    }
-
-    function normalizeCheckOut24(t) {
-      const m = timeToMins(t);
-      if (m === null) return '';
-      if (m >= 60 && m < 360) return minsToHHMM(m + 720);
-      return minsToHHMM(m);
-    }
-
-    function getTeacherIdentityKey(rec) {
-      const cleanId = normalizeDigits(rec?.id || '').replace(/\D/g, '');
-      if (cleanId) return `id_${cleanId}`;
-      return `name_${normalizeArabic(rec?.name || '').toLowerCase()}`;
+      return {
+        start: customPeriod ? (customPeriod.start || sys.start) : sys.start,
+        end: customPeriod ? (isTueWedThu ? (customPeriod.endTueWedThu || sys.endTueWedThu) : (customPeriod.endSunMon || sys.endSunMon)) : (isTueWedThu ? sys.endTueWedThu : sys.endSunMon),
+        systemName: customPeriod ? (customPeriod.label || sys.name) : sys.name,
+        isCalendarPeriod: !!customPeriod,
+        dayGroupLabel: isTueWedThu ? 'ثلاثاء/أربعاء/خميس' : 'أحد/اثنين',
+      };
     }
 
     function getOfficialShift(dayObj) {
+      if (dayObj && dayObj.dayKey) {
+        return getShiftForDayKey(dayObj.dayKey);
+      }
       return {
         start: (dayObj && dayObj.shiftStart) || state.settings.shiftStart || '06:45',
         end: (dayObj && dayObj.shiftEnd) || state.settings.shiftEnd || '13:15',
@@ -1592,7 +1628,7 @@
       }
 
       let lateMin = mathLate, earlyMin = mathEarly;
-      if (state.settings.calcMode === 'pdf_first' && !rec.manualOverride) {
+      if (state.settings.calcMode === 'pdf_first' && !rec.manualOverride && !shift.isCalendarPeriod) {
         if (typeof rec.pdfLate === 'number') lateMin = rec.pdfLate;
         if (typeof rec.pdfEarly === 'number') earlyMin = rec.pdfEarly;
       }
@@ -2369,6 +2405,14 @@
       const srcBtn = document.getElementById('viewSourcePdfBtn');
       if (srcBtn) srcBtn.classList.toggle('hidden', !(day && Array.isArray(day.sourcePageImages) && day.sourcePageImages.length > 0));
 
+      const hiddenCount = (state.hiddenTeacherKeys || []).length;
+      const restoreBtn = document.getElementById('restoreHiddenBtn');
+      const hiddenBadge = document.getElementById('hiddenCountBadge');
+      if (restoreBtn && hiddenBadge) {
+        hiddenBadge.textContent = hiddenCount;
+        restoreBtn.classList.toggle('hidden', hiddenCount === 0);
+      }
+
       if (state.viewMode === 'cumulative') {
         const cumList = Object.values(buildCumulativeMap());
         const totalPresentDays = cumList.reduce((s, x) => s + x.presentDays, 0);
@@ -2536,6 +2580,7 @@
                 </button>
                 <div class="min-w-0">
                   <button onclick="openDetailModal('${escapeHtml(rec.rowId)}')" class="block text-right font-bold text-slate-800 hover:text-huduri-700 truncate cursor-pointer">${escapeHtml(rec.name)}</button>
+                  <button onclick="openEditModal('${escapeHtml(rec.rowId)}')" title="إضافة أو تعديل تخصص المعلم" class="block text-right text-[10px] ${rec.specialty ? 'text-indigo-700' : 'text-slate-400'} hover:text-indigo-800 cursor-pointer">🎓 ${escapeHtml(rec.specialty || 'إضافة التخصص')}</button>
                   <div class="flex items-center gap-1 text-[10px] text-slate-400">
                     <span class="tabular-nums">${escapeHtml(rec.id || '-')}</span>
                     ${rec.id ? `<button onclick="copyText('${escapeHtml(rec.id)}', 'تم نسخ رقم الهوية')" class="hover:text-huduri-700 cursor-pointer" title="نسخ رقم الهوية">📋</button>` : ''}
@@ -2591,6 +2636,9 @@
                 </button>
                 <button onclick="quickToggleAbsent('${escapeHtml(rec.rowId)}')" class="rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 p-1.5 transition cursor-pointer" title="تبديل سريع: حاضر / غياب">
                   <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7a4 4 0 11-8 0 4 4 0 018 0zM9 14a6 6 0 00-6 6v1h12v-1a6 6 0 00-6-6zM21 12h-6"/></svg>
+                </button>
+                <button onclick="confirmHideTeacher('${escapeHtml(rec.rowId)}')" class="rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 p-1.5 transition cursor-pointer" title="حجب المعلم من النظام والتقارير">
+                  <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/></svg>
                 </button>
                 <button onclick="confirmDeleteRow('${escapeHtml(rec.rowId)}')" class="rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 p-1.5 transition cursor-pointer" title="حذف من اليوم">
                   <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
@@ -2705,6 +2753,7 @@
       document.getElementById('editModalSub').textContent = `${state.days[state.activeDayKey].label} • الهوية: ${rec.id || '-'}`;
       document.getElementById('editName').value = rec.name || '';
       document.getElementById('editNationalId').value = rec.id || '';
+      document.getElementById('editSpecialty').value = rec.specialty || '';
       document.getElementById('editStatus').value = rec.status || 'present';
       document.getElementById('editLeaveLabel').value = rec.leaveLabel || '';
       document.getElementById('editCheckIn').value = rec.checkIn || '';
@@ -2771,6 +2820,10 @@
       const rec = findRowById(rowId); if (!rec) return;
       rec.name = document.getElementById('editName').value.trim() || rec.name;
       rec.id = normalizeDigits(document.getElementById('editNationalId').value).replace(/\D/g, '');
+      const teacherSpecialty = document.getElementById('editSpecialty').value.trim();
+      const teacherKey = getTeacherIdentityKey(rec);
+      Object.values(state.days || {}).forEach((savedDay) => (savedDay.records || []).forEach((savedRec) => { if (getTeacherIdentityKey(savedRec) === teacherKey) savedRec.specialty = teacherSpecialty; }));
+      rec.specialty = teacherSpecialty;
       rec.status = document.getElementById('editStatus').value;
       rec.leaveLabel = rec.status === 'present'
         ? (document.getElementById('editHasPerm').checked ? (document.getElementById('editPermType').value.trim() || 'شخصي - طارئ') : '')
@@ -2787,13 +2840,27 @@
         const ov = document.getElementById('editPermMinsOverride').value;
         rec.permMinsOverride = ov === '' ? null : Math.max(0, parseInt(ov, 10));
         rec.permIsMidday = document.getElementById('editPermIsMidday').checked;
-        rec.manualOverride = true;
       } else {
-        rec.checkIn = ''; rec.checkOut = ''; rec.hasPermission = false; rec.pdfLate = 0; rec.pdfEarly = 0;
+        rec.checkIn = '';
+        rec.checkOut = '';
+        rec.hasPermission = false;
       }
       rec.notes = document.getElementById('editNotes').value.trim();
-      saveState(); closeModal('editModal'); renderAll();
-      showToast('تم حفظ تعديلات المعلم وإعادة الحساب بدقة.', 'success');
+      rec.manualOverride = true;
+      saveState();
+      closeModal('editModal');
+      renderAll();
+      showToast('تم حفظ تعديلات المعلم بنجاح.', 'success');
+    }
+
+    function confirmHideTeacher(rowId) {
+      const rec = findRowById(rowId); if (!rec) return;
+      const key = getTeacherIdentityKey(rec);
+      showConfirm('حجب المعلم من النظام', `هل تريد حجب «${rec.name}»؟ سيختفي من الإحصائيات والجدول والتقارير ولن يُحذف سجله، ويمكنك إعادة إظهاره في أي وقت من زر «إظهار المحجوبين».`, () => {
+        if (!Array.isArray(state.hiddenTeacherKeys)) state.hiddenTeacherKeys = [];
+        if (!state.hiddenTeacherKeys.includes(key)) state.hiddenTeacherKeys.push(key);
+        saveState(); renderAll(); showToast(`تم حجب «${rec.name}» بنجاح.`, 'info');
+      });
     }
 
     function restoreHiddenTeachers() {
@@ -2872,20 +2939,119 @@
       openModal('detailModal');
     }
 
+    function formatUmmAlQuraDate(dateValue) {
+      if (!dateValue) return 'سيظهر التاريخ الهجري الرسمي بعد اختيار التاريخ الميلادي';
+      const parts = dateValue.split('-').map(Number);
+      if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) return '';
+      // Noon avoids timezone shifts when converting the selected Gregorian calendar date.
+      const date = new Date(parts[0], parts[1] - 1, parts[2], 12, 0, 0);
+      try {
+        return new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura', {
+          day: 'numeric', month: 'long', year: 'numeric'
+        }).format(date) + ' هـ';
+      } catch (e) {
+        return 'تعذر عرض التاريخ الهجري في هذا المتصفح';
+      }
+    }
+
+    function updateSchedulePeriodHijriLabels() {
+      document.querySelectorAll('#schedulePeriodsEditor [data-field="from"], #schedulePeriodsEditor [data-field="to"]').forEach(input => {
+        const label = input.closest('label');
+        if (!label) return;
+        let hint = label.querySelector('.hijri-date-hint');
+        if (!hint) {
+          hint = document.createElement('span');
+          hint.className = 'hijri-date-hint block mt-1 text-[10px] font-semibold text-indigo-700';
+          input.insertAdjacentElement('afterend', hint);
+        }
+        hint.textContent = formatUmmAlQuraDate(input.value);
+      });
+    }
+
+    function renderSchedulePeriodsEditor() {
+      const host = document.getElementById('schedulePeriodsEditor');
+      if (!host) return;
+      const periods = Array.isArray(state.settings.schedulePeriods) ? state.settings.schedulePeriods : [];
+      host.innerHTML = periods.map((p, i) => {
+        const preset = SCHEDULE_PRESETS[p.system || 'winter'] || SCHEDULE_PRESETS.winter;
+        return `<div class="rounded-xl border border-indigo-100 bg-white p-3" data-period-index="${i}">
+          <div class="flex items-center justify-between gap-2 mb-2"><strong class="text-xs text-slate-800">الفترة ${i+1}</strong>
+          <button type="button" onclick="removeSchedulePeriod(${i})" class="rounded-lg bg-rose-50 px-2.5 py-1.5 text-[11px] font-bold text-rose-700">حذف الفترة</button></div>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            <label class="text-[10px] font-bold text-slate-600">نوع الدوام<select data-field="system" class="mt-1 w-full rounded-lg border border-slate-300 p-2 text-xs">
+              <option value="summer" ${p.system==='summer'?'selected':''}>صيفي</option><option value="winter" ${p.system==='winter'?'selected':''}>شتوي</option><option value="ramadan" ${p.system==='ramadan'?'selected':''}>رمضان</option></select></label>
+            <label class="text-[10px] font-bold text-slate-600">من تاريخ (ميلادي)<input data-field="from" type="date" value="${p.from||''}" class="mt-1 w-full min-w-0 rounded-lg border border-slate-300 p-2 text-xs"></label>
+            <label class="text-[10px] font-bold text-slate-600">إلى تاريخ (ميلادي)<input data-field="to" type="date" value="${p.to||''}" class="mt-1 w-full min-w-0 rounded-lg border border-slate-300 p-2 text-xs"></label>
+            <label class="text-[10px] font-bold text-slate-600">بداية الدوام<input data-field="start" type="time" value="${p.start||preset.start}" class="mt-1 w-full rounded-lg border border-slate-300 p-2 text-xs"></label>
+            <label class="text-[10px] font-bold text-slate-600">نهاية الأحد/الاثنين<input data-field="endSunMon" type="time" value="${p.endSunMon||preset.endSunMon}" class="mt-1 w-full rounded-lg border border-slate-300 p-2 text-xs"></label>
+            <label class="text-[10px] font-bold text-slate-600">نهاية الثلاثاء/الأربعاء/الخميس<input data-field="endTueWedThu" type="time" value="${p.endTueWedThu||preset.endTueWedThu}" class="mt-1 w-full rounded-lg border border-slate-300 p-2 text-xs"></label>
+          </div></div>`;
+      }).join('') || '<p class="rounded-lg bg-white p-3 text-center text-xs text-slate-500">لم تضف فترات بعد.</p>';
+      updateSchedulePeriodHijriLabels();
+    }
+    document.addEventListener('input', event => {
+      if (event.target.matches('#schedulePeriodsEditor [data-field="from"], #schedulePeriodsEditor [data-field="to"]')) {
+        updateSchedulePeriodHijriLabels();
+      }
+    });
+
+    function addSchedulePeriod() {
+      if (!Array.isArray(state.settings.schedulePeriods)) state.settings.schedulePeriods = [];
+      state.settings.schedulePeriods.push({system:'summer',from:'',to:'',start:'06:15',endSunMon:'12:45',endTueWedThu:'11:55'});
+      renderSchedulePeriodsEditor();
+    }
+    function removeSchedulePeriod(index) {
+      state.settings.schedulePeriods.splice(index,1);
+      renderSchedulePeriodsEditor();
+    }
+    function readSchedulePeriodsEditor() {
+      return [...document.querySelectorAll('#schedulePeriodsEditor [data-period-index]')].map(card => {
+        const get = f => card.querySelector(`[data-field="${f}"]`)?.value || '';
+        const system = get('system');
+        return {system,label:SCHEDULE_PRESETS[system]?.name || 'دوام مخصص',from:get('from'),to:get('to'),start:get('start'),endSunMon:get('endSunMon'),endTueWedThu:get('endTueWedThu')};
+      }).filter(p => p.from && p.to && p.from <= p.to);
+    }
+
     function openSettingsModal() {
       closeAllDropdowns();
+      const curSys = state.settings.scheduleSystem || 'winter';
+      const sysInput = document.getElementById('setScheduleSystem');
+      if (sysInput) sysInput.value = curSys;
       document.getElementById('setShiftStart').value = state.settings.shiftStart;
       document.getElementById('setShiftEnd').value = state.settings.shiftEnd;
       document.getElementById('setGrace').value = state.settings.graceMins;
       document.getElementById('setDeductMins').value = state.settings.deductThresholdMins;
       document.getElementById('setSchoolName').value = state.settings.defaultSchool;
+      renderSchedulePeriodsEditor();
       document.querySelectorAll('input[name="calcMode"]').forEach((el) => { el.checked = el.value === state.settings.calcMode; });
       document.querySelectorAll('input[name="permMode"]').forEach((el) => { el.checked = el.value === state.settings.permMode; });
       openModal('settingsModal');
     }
+    function applyScheduleSystem(sysKey) {
+      const preset = SCHEDULE_PRESETS[sysKey];
+      if (!preset) return;
+      const sysInput = document.getElementById('setScheduleSystem');
+      if (sysInput) sysInput.value = sysKey;
+      const activeShift = getShiftForDayKey(state.activeDayKey, sysKey);
+      document.getElementById('setShiftStart').value = activeShift.start;
+      document.getElementById('setShiftEnd').value = activeShift.end;
+      showToast(`تم اختيار ${preset.name} (${activeShift.dayGroupLabel}: ${activeShift.start} - ${activeShift.end})`, 'info');
+    }
     function applyShiftPreset(s, e) { document.getElementById('setShiftStart').value = s; document.getElementById('setShiftEnd').value = e; }
     function saveSettings(event) {
       event.preventDefault();
+      state.settings.scheduleSystem = document.getElementById('setScheduleSystem')?.value || 'winter';
+      const periods = readSchedulePeriodsEditor();
+      for (let i = 0; i < periods.length; i++) {
+        const q = periods[i];
+        if (!q.from || !q.to || q.from > q.to || !q.start || !q.endSunMon || !q.endTueWedThu) {
+          showToast(`تحقق من التواريخ والأوقات في الفترة ${i+1}.`, 'error'); return;
+        }
+        if (periods.some((other, j) => j !== i && q.from <= other.to && q.to >= other.from)) {
+          showToast(`الفترة ${i+1} تتداخل مع فترة أخرى.`, 'error'); return;
+        }
+      }
+      state.settings.schedulePeriods = periods;
       state.settings.shiftStart = document.getElementById('setShiftStart').value || '06:45';
       state.settings.shiftEnd = document.getElementById('setShiftEnd').value || '13:15';
       state.settings.graceMins = Math.max(0, parseInt(document.getElementById('setGrace').value, 10) || 0);
@@ -2893,7 +3059,7 @@
       state.settings.defaultSchool = document.getElementById('setSchoolName').value.trim() || MAIN_SCHOOL_DEFAULT;
       state.settings.calcMode = document.querySelector('input[name="calcMode"]:checked')?.value || 'auto';
       state.settings.permMode = document.querySelector('input[name="permMode"]:checked')?.value || 'separate';
-      saveState(); closeModal('settingsModal'); renderAll(); showToast('تم حفظ الإعدادات بنجاح.', 'success');
+      saveState(); closeModal('settingsModal'); renderAll(); showToast('تم حفظ الإعدادات وإعادة حساب التوقيتات بدقة.', 'success');
     }
 
     function openAddTeacherModal() { closeAllDropdowns(); openModal('addTeacherModal'); }
@@ -2905,7 +3071,7 @@
       const status = document.getElementById('addStatus').value;
       const nextSerial = day.records.reduce((m, r) => Math.max(m, r.serial || 0), 0) + 1;
       day.records.push({
-        rowId: `manual_${Date.now()}_${nextSerial}`, serial: nextSerial, name, id, status,
+        rowId: `manual_${Date.now()}_${nextSerial}`, serial: nextSerial, name, id, status, specialty: document.getElementById('addSpecialty').value.trim(),
         checkIn: status === 'present' ? document.getElementById('addCheckIn').value : '',
         checkOut: status === 'present' ? document.getElementById('addCheckOut').value : '',
         pdfLate: 0, pdfEarly: 0, schoolIn: state.settings.defaultSchool, schoolOut: state.settings.defaultSchool,
@@ -3104,13 +3270,13 @@
       const pdf = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
       let fullText = '', allRecords = [], schoolName = state.settings.defaultSchool, sourcePageImages = [];
 
-      // بناء قاموس لأسماء المعلمين الصحيحة من الأرشيف المحفوظ باستخدام رقم الهوية
-      const knownNamesById = {};
+      // بناء قاموس لأسماء المعلمين الصحيحة (الثابت + الأرشيف المحفوظ) باستخدام رقم الهوية
+      const knownNamesById = { ...MASTER_TEACHER_NAMES_BY_ID };
       Object.values(state.days || {}).forEach((d) => {
         (d.records || []).forEach((r) => {
           const cid = normalizeDigits(r.id || '').replace(/\D/g, '');
           if (cid && r.name && !r.name.includes('رات') && !r.name.startsWith('معلم (')) {
-            knownNamesById[cid] = r.name;
+            knownNamesById[cid] = knownNamesById[cid] || r.name;
           }
         });
       });
