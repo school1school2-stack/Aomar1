@@ -1885,6 +1885,7 @@
                 <button onclick="openDetailModal('${escapeHtml(rec.rowId)}')" class="rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 p-1.5 transition cursor-pointer" title="بطاقة التفاصيل والخط الزمني">
                   <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                 </button>
+                <button onclick="shareTeacherPage('${escapeHtml(rec.rowId)}')" class="rounded-lg bg-violet-50 hover:bg-violet-100 text-violet-700 px-2 py-1.5 text-[10px] font-bold transition cursor-pointer" title="نسخ رابط صفحة المعلم">رابط</button>
                 <button onclick="quickShareTeacher('${escapeHtml(rec.rowId)}')" class="rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 p-1.5 transition cursor-pointer" title="مشاركة / نسخ بطاقة المعلم (واتساب)">
                   <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>
                 </button>
@@ -2125,6 +2126,59 @@
     }
 
     // بطاقة المعلم التفصيلية
+
+    function shareTeacherPage(rowId) {
+      const rec = findRowById(rowId);
+      if (!rec || !rec.id) { showToast('لا يوجد رقم هوية لهذا المعلم.', 'error'); return; }
+      const url = `${location.origin}${location.pathname}?view=teacher&id=${encodeURIComponent(normalizeDigits(rec.id).replace(/\D/g,''))}`;
+      if (navigator.share) {
+        navigator.share({ title: `صفحة المعلم - ${rec.name}`, url }).catch(() => {});
+      } else if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(url).then(() => showToast('تم نسخ رابط صفحة المعلم.', 'success'))
+          .catch(() => prompt('انسخ رابط صفحة المعلم:', url));
+      } else prompt('انسخ رابط صفحة المعلم:', url);
+    }
+
+    window.renderSharedTeacherPage = function () {
+      const params = new URLSearchParams(location.search);
+      if (params.get('view') !== 'teacher') return;
+      const wanted = normalizeDigits(params.get('id') || '').replace(/\D/g, '');
+      const root = document.getElementById('sharedTeacherPage');
+      const shell = document.getElementById('appShell');
+      if (!root || !shell) return;
+      shell.classList.add('hidden');
+      root.classList.remove('hidden');
+      if (!wanted) { root.innerHTML = '<div class="shared-card">رابط صفحة المعلم غير مكتمل.</div>'; return; }
+      const entries = [];
+      for (const [dayKey, day] of Object.entries(state.days || {})) {
+        for (const rec of (day.records || [])) {
+          const rid = normalizeDigits(rec.id || '').replace(/\D/g, '');
+          if (rid === wanted) {
+            const m = computeRecordMetrics(rec, day);
+            entries.push({ dayKey, day, rec, m });
+          }
+        }
+      }
+      entries.sort((a,b) => String(b.dayKey).localeCompare(String(a.dayKey)));
+      if (!entries.length) {
+        root.innerHTML = `<div class="shared-card"><h1>صفحة المعلم</h1><p>لم يتم العثور على بيانات للهوية المحددة حالياً. قد تكون البيانات السحابية لم تكتمل بعد؛ أعد تحميل الصفحة بعد قليل.</p></div>`;
+        return;
+      }
+      const first = entries[0].rec;
+      const late = entries.reduce((n,x)=>n+(x.m.lateMin||0),0);
+      const early = entries.reduce((n,x)=>n+(x.m.earlyMin||0),0);
+      const rows = entries.map(x => {
+        const status = x.rec.status === 'present' ? 'حاضر' : (x.rec.status === 'absent' ? 'غياب' : (x.rec.leaveLabel || 'إجازة'));
+        return `<tr><td>${escapeHtml(x.day.label || x.dayKey)}</td><td>${escapeHtml(status)}</td><td>${escapeHtml(x.rec.checkIn || '-')}</td><td>${escapeHtml(x.rec.checkOut || '-')}</td><td>${minsToHHMM(x.m.lateMin || 0)}</td><td>${minsToHHMM(x.m.earlyMin || 0)}</td></tr>`;
+      }).join('');
+      root.innerHTML = `<div class="shared-wrap"><div class="shared-card">
+        <div class="shared-top"><div><div class="shared-kicker">نظام حضوري</div><h1>السجل الشخصي للمعلم</h1><p>ثانوية الأمير عبد المجيد بن عبدالعزيز</p></div><div class="shared-mark">📋</div></div>
+        <div class="shared-name">${escapeHtml(first.name || 'المعلم')}</div><div class="shared-id">رقم الهوية: ${escapeHtml(first.id || wanted)}</div>
+        <div class="shared-stats"><div><strong>${entries.length}</strong><span>أيام مسجلة</span></div><div><strong>${minsToHHMM(late)}</strong><span>إجمالي التأخر</span></div><div><strong>${minsToHHMM(early)}</strong><span>إجمالي الانصراف المبكر</span></div></div>
+        <h2>تفاصيل الحضور والانصراف</h2><div class="shared-table-wrap"><table class="shared-table"><thead><tr><th>التاريخ</th><th>الحالة</th><th>الحضور</th><th>الانصراف</th><th>التأخر</th><th>الانصراف المبكر</th></tr></thead><tbody>${rows}</tbody></table></div>
+        <div class="shared-foot">يتم تحديث هذه الصفحة تلقائياً عند تحديث بيانات النظام السحابية.</div>
+      </div></div>`;
+    };
     function quickShareTeacher(rowId) {
       const day = state.days[state.activeDayKey];
       const rec = findRowById(rowId);
@@ -2757,6 +2811,7 @@
 
     loadState();
     renderAll();
+    window.renderSharedTeacherPage?.();
   </script>
 
   <!-- ========================= الربط السحابي التلقائي (Firebase Firestore) ========================= -->
@@ -2805,6 +2860,7 @@
                     }
                     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
                     renderAll();
+                    window.renderSharedTeacherPage?.();
                     isApplyingRemoteState = false;
                   }
                 }
@@ -2812,6 +2868,7 @@
                 console.warn("خطأ في تحليل البيانات السحابية:", e);
               }
             }
+            window.renderSharedTeacherPage?.();
             updateCloudBadge("synced", "متزامن سحابياً");
           } else {
             // أول مرة: رفع البيانات الحالية إلى السحابة
@@ -2853,5 +2910,18 @@
       updateCloudBadge("error", "وضع محلي فقط");
     }
   </script>
+
+  <style>
+    .shared-wrap{min-height:100vh;background:#f1f5f9;padding:24px 12px;font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif}
+    .shared-card{max-width:1050px;margin:0 auto;background:white;border-radius:24px;padding:clamp(18px,4vw,34px);box-shadow:0 12px 40px #0f172a12;border:1px solid #e2e8f0}
+    .shared-top{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e2e8f0;padding-bottom:18px;color:#0a5c47}
+    .shared-kicker{font-size:12px;font-weight:800;color:#0d9488}.shared-top h1{font-size:25px;font-weight:900;margin:5px 0}.shared-top p{font-size:13px;color:#64748b}.shared-mark{font-size:34px;background:#e6f5f0;border-radius:18px;padding:14px}
+    .shared-name{font-size:24px;font-weight:900;margin-top:22px;color:#0f172a}.shared-id{font-size:13px;color:#64748b;margin-top:4px}
+    .shared-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:22px 0}.shared-stats div{background:#f0fdfa;border:1px solid #ccfbf1;border-radius:16px;padding:15px;text-align:center}.shared-stats strong{display:block;font-size:23px;color:#0f766e;font-variant-numeric:tabular-nums}.shared-stats span{font-size:12px;color:#475569}
+    .shared-card h2{font-size:17px;font-weight:900;margin:24px 0 12px}.shared-table-wrap{overflow:auto}.shared-table{width:100%;border-collapse:collapse;min-width:650px;font-size:13px}.shared-table th{background:#0a5c47;color:white;padding:12px}.shared-table td{padding:12px;border-bottom:1px solid #e2e8f0;text-align:center}.shared-table tr:nth-child(even){background:#f8fafc}.shared-foot{text-align:center;color:#94a3b8;font-size:11px;margin-top:24px}
+    @media(max-width:600px){.shared-stats{gap:6px}.shared-stats div{padding:10px 4px}.shared-stats strong{font-size:18px}.shared-stats span{font-size:10px}.shared-top h1{font-size:20px}}
+  </style>
+  <div id="sharedTeacherPage" class="hidden"></div>
+
 </body>
 </html>
