@@ -1259,8 +1259,15 @@
         const app = firebase.apps.find(a => a.name === 'huduri-main') || firebase.initializeApp(HUDURI_FIREBASE_CONFIG, 'huduri-main');
         firestoreDb = app.firestore();
         firestoreDocRef = firestoreDb.collection(HUDURI_CLOUD_DOC_PATH[0]).doc(HUDURI_CLOUD_DOC_PATH[1]);
-        firestoreAuthReady = app.auth().currentUser ? Promise.resolve(app.auth().currentUser) : app.auth().signInAnonymously();
-        firestoreAuthReady.catch(err => console.warn('Firebase anonymous auth:', err));
+        // لا نوقف المزامنة إذا تعذر تسجيل الدخول المجهول؛ نجرب اتصال Firestore
+        // مباشرة، وتظهر أخطاء القراءة/الكتابة الفعلية إذا كانت القواعد تشترط المصادقة.
+        firestoreAuthReady = app.auth().currentUser
+          ? Promise.resolve(app.auth().currentUser)
+          : app.auth().signInAnonymously().catch(err => {
+              console.warn('Firebase anonymous auth failed; trying Firestore rules:', err);
+              updateCloudBadge('local', 'تعذر تسجيل الدخول؛ جارٍ اختبار صلاحية السحابة');
+              return null;
+            });
         return true;
       } catch (e) {
         console.error('Firebase init failed:', e);
@@ -1387,7 +1394,7 @@
           console.error('Firestore startup sync:', e);
           updateCloudBadge('local', 'تعذر بدء المزامنة');
         }
-      }).catch(err => { console.error(err); updateCloudBadge('local', 'تعذر تسجيل الدخول السحابي'); });
+      }).catch(err => { console.error('Cloud authentication/startup failed:', err); updateCloudBadge('local', 'تعذر بدء الاتصال: ' + (err?.code || err?.message || 'خطأ غير معروف')); });
     }
 
     // قائمة المصرح لهم بالدخول إلى لوحة المسؤول (المسؤول + مدير المدرسة)
