@@ -1226,6 +1226,44 @@
     const CLOUD_CONFIG_KEY = 'huduri_cloud_sync_config_v1';
     let cloudSaveTimer = null;
 
+    // قاموس ثابت ومضمون لأسماء المعلمين الـ 47 لمنع ظهور "رات رات" أو "معلم (رقم)" نهائياً
+    const MASTER_TEACHER_NAMES_BY_ID = (() => {
+      const map = {};
+      const sample = buildDefaultThursdaySample();
+      (sample.records || []).forEach((r) => {
+        const cid = normalizeDigits(r.id || '').replace(/\D/g, '');
+        if (cid && r.name) map[cid] = r.name;
+      });
+      return map;
+    })();
+
+    // دالة تصحيح تلقائي للأسماء المقطعة في جميع الأيام المحفوظة
+    function healAllTeacherNames() {
+      const knownNames = { ...MASTER_TEACHER_NAMES_BY_ID };
+      Object.values(state.days || {}).forEach((d) => {
+        (d.records || []).forEach((r) => {
+          const cid = normalizeDigits(r.id || '').replace(/\D/g, '');
+          if (cid && r.name && !r.name.includes('رات') && !r.name.startsWith('معلم (')) {
+            knownNames[cid] = knownNames[cid] || r.name;
+          }
+        });
+      });
+
+      let fixedCount = 0;
+      Object.values(state.days || {}).forEach((d) => {
+        (d.records || []).forEach((r) => {
+          const cid = normalizeDigits(r.id || '').replace(/\D/g, '');
+          if (cid && knownNames[cid]) {
+            if (!r.name || r.name.includes('رات') || r.name.startsWith('معلم (')) {
+              r.name = knownNames[cid];
+              fixedCount++;
+            }
+          }
+        });
+      });
+      return fixedCount;
+    }
+
     // إعدادات الربط المباشر مع Cloud Firestore (مشروع aomar1)
     const FIRESTORE_CONFIG = {
       apiKey: "AIzaSyAV5jD5las1gIbQ-haeVLK0owv8ZhA1SP4",
@@ -1428,6 +1466,7 @@
           });
           isApplyingRemoteState = true;
           state.days = remoteDays;
+          healAllTeacherNames();
           if (!state.days[state.activeDayKey]) {
             state.activeDayKey = Object.keys(remoteDays).sort().reverse()[0];
           }
@@ -1492,8 +1531,13 @@
         state.days = { [sample.dayKey]: sample };
         state.activeDayKey = sample.dayKey;
         saveState();
-      } else if (!state.days[state.activeDayKey]) {
-        state.activeDayKey = Object.keys(state.days).sort().reverse()[0];
+      } else {
+        if (!state.days[state.activeDayKey]) {
+          state.activeDayKey = Object.keys(state.days).sort().reverse()[0];
+        }
+        if (healAllTeacherNames() > 0) {
+          saveState();
+        }
       }
     }
 
@@ -3104,13 +3148,13 @@
       const pdf = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
       let fullText = '', allRecords = [], schoolName = state.settings.defaultSchool, sourcePageImages = [];
 
-      // بناء قاموس لأسماء المعلمين الصحيحة من الأرشيف المحفوظ باستخدام رقم الهوية
-      const knownNamesById = {};
+      // بناء قاموس لأسماء المعلمين الصحيحة (الثابت + الأرشيف المحفوظ) باستخدام رقم الهوية
+      const knownNamesById = { ...MASTER_TEACHER_NAMES_BY_ID };
       Object.values(state.days || {}).forEach((d) => {
         (d.records || []).forEach((r) => {
           const cid = normalizeDigits(r.id || '').replace(/\D/g, '');
           if (cid && r.name && !r.name.includes('رات') && !r.name.startsWith('معلم (')) {
-            knownNamesById[cid] = r.name;
+            knownNamesById[cid] = knownNamesById[cid] || r.name;
           }
         });
       });
