@@ -211,6 +211,9 @@
           <button onclick="openReportsCenter()" class="inline-flex items-center gap-1.5 rounded-xl bg-indigo-500/90 hover:bg-indigo-400 px-3.5 py-2 text-xs font-bold text-white shadow-sm ring-1 ring-white/15 transition cursor-pointer">
             📊 التقارير
           </button>
+          <button type="button" onclick="openMonthlyAccountability()" class="inline-flex items-center gap-1.5 rounded-xl bg-violet-500 hover:bg-violet-400 px-3.5 py-2 text-xs font-bold text-white shadow-sm ring-1 ring-white/15 transition cursor-pointer">
+            📄 المساءلة
+          </button>
           <button onclick="openUploadModal('pdf')" class="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 px-3.5 py-2 text-xs font-bold text-slate-900 shadow-sm transition cursor-pointer">
             📄 استيراد PDF
           </button>
@@ -1041,7 +1044,7 @@
 
     function buildAccountabilityTeacherPayload() {
       const map = buildCumulativeMap();
-      return Object.values(map).map(entry => ({
+      return Object.values(map).filter(entry => String(entry.name || '').trim()).map(entry => ({
         key: entry.key,
         name: entry.name || '',
         id: entry.id || '',
@@ -1083,11 +1086,14 @@
         if (!frame.getAttribute('src')) frame.src = 'https://school1school2-stack.github.io/Omar1/';
       }
       modal.classList.remove('hidden');
+      modal.classList.add('flex');
       setTimeout(sendAccountabilityTeachers, 700);
     }
 
     function closeMonthlyAccountability() {
-      document.getElementById('monthlyAccountabilityModal').classList.add('hidden');
+      const modal = document.getElementById('monthlyAccountabilityModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
     }
 
 
