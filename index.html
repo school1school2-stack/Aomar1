@@ -3668,5 +3668,62 @@
     }
     renderAll();
   </script>
+
+<script>
+(function() {
+  const STORAGE_KEY = 'OMAR1_PENDING_PAYLOAD_V1';
+  function buildLatestPayload() {
+    if (typeof window.getOmar1Payload === 'function') return window.getOmar1Payload();
+    const state = window.__HUDURI_STATE__ || window.appState || {};
+    const selected = state.selectedTeacher || state.currentTeacher || null;
+    if (!selected) return null;
+    return {
+      schoolName: state.schoolName || 'ثانوية الأمير عبدالمجيد بن عبدالعزيز',
+      teacher: selected,
+      violations: selected.violations || selected.records || [],
+      updatedAt: new Date().toISOString()
+    };
+  }
+  function broadcastToOmar1(targetWin, customPayload) {
+    const payload = customPayload || buildLatestPayload();
+    if (!payload) return;
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ ts: Date.now(), payload })); } catch (_) {}
+    const msg = { type: 'OMAR1_PAYLOAD', payload };
+    const targets = [];
+    if (targetWin && !targetWin.closed) targets.push(targetWin);
+    if (window.__omar1Win && !window.__omar1Win.closed) targets.push(window.__omar1Win);
+    document.querySelectorAll('iframe').forEach(ifr => {
+      if (ifr.contentWindow) targets.push(ifr.contentWindow);
+    });
+    const seen = new Set();
+    for (const w of targets) {
+      if (seen.has(w)) continue;
+      seen.add(w);
+      try { w.postMessage(msg, '*'); } catch (_) {}
+    }
+  }
+  window.syncOmar1Now = broadcastToOmar1;
+
+  const origOpen = window.open;
+  window.open = function(...args) {
+    const win = origOpen.apply(this, args);
+    if (win && String(args[0] || '').toLowerCase().includes('omar')) {
+      window.__omar1Win = win;
+      [250, 700, 1500].forEach(ms => setTimeout(() => broadcastToOmar1(win), ms));
+    }
+    return win;
+  };
+
+  window.addEventListener('message', function(event) {
+    const data = event.data;
+    if (!data || typeof data !== 'object') return;
+    if (data.type === 'OMAR1_READY') {
+      if (event.source) window.__omar1Win = event.source;
+      broadcastToOmar1(event.source);
+    }
+  });
+})();
+</script>
+
 </body>
 </html>
