@@ -706,6 +706,10 @@
                   <input id="editPermType" list="permTypeOptions" placeholder="شخصي - طارئ" class="w-full rounded-lg border border-purple-300 bg-white px-2.5 py-1.5 text-xs font-semibold focus:outline-none focus:border-purple-600" />
                   <datalist id="permTypeOptions">
                     <option value="شخصي - طارئ"></option>
+                    <option value="استئذان شخصي"></option>
+                    <option value="استئذان رسمي"></option>
+                    <option value="مهمة العمل"></option>
+                    <option value="الدراسة عن بعد"></option>
                     <option value="استئذان صباحي"></option>
                     <option value="استئذان انصراف مبكر"></option>
                     <option value="خروج وعودة (منتصف الدوام)"></option>
@@ -3312,6 +3316,26 @@
       return parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
     }
 
+    // تصنيف وصف العمود الأخير: الغياب لا يتحول إلى استئذان لمجرد وجود كلمة «رسمي».
+    function detectPermissionType(text) {
+      const t = normalizeArabic(text);
+      if (/مهمه\s+العمل/.test(t)) return 'مهمة العمل';
+      if (/(الدراسه|دراسه)\s+عن\s+بعد/.test(t)) return 'الدراسة عن بعد';
+      if (/شخصي/.test(t) && /طارئ/.test(t)) return 'شخصي - طارئ';
+      if (/استئذان/.test(t)) return 'استئذان رسمي';
+      if (/شخصي/.test(t)) return 'استئذان شخصي';
+      if (/طارئ/.test(t)) return 'استئذان طارئ';
+      return '';
+    }
+
+    function detectAttendanceStatus(text) {
+      const t = normalizeArabic(text);
+      // الغياب الرسمي وغير الرسمي يبقى غياباً، ولا يُصنّف كاستئذان.
+      if (/غياب|غائب/.test(t)) return 'absent';
+      if (/اجازه|سنويه|مرضيه|اضطراريه/.test(t)) return 'leave';
+      return 'present';
+    }
+
     function isLikelyDurationStr(text) {
       return /^0?\d{1,2}:\d{2}$/.test(normalizeDigits(text).trim());
     }
@@ -3447,15 +3471,15 @@
           const rowLine = rows[entry.ri];
           const nameCandidates = rowLine.items.filter((it) => /[\u0600-\u06FF]{2,}/.test(it.str) && !/غياب|اجازة|إجازة|شخصي|طارئ|مهمة|مرضية|اضطرارية|مقررات|رات|ثانوية|متوسطة|ابتدائية/.test(normalizeArabic(it.str)));
           let name = knownNamesById[entry.id] || nameCandidates.map((x) => x.str).join(' ').replace(/\s+/g, ' ').trim() || `معلم (${entry.id})`;
-          const isLeave = /اجازة|إجازة|سنوية|مرضية|اضطرارية/.test(blockText);
-          const isAbsent = !isLeave && /غياب|غائب/.test(blockText);
-          const hasPerm = /شخصي|طارئ|استئذان/.test(blockText);
+          const statusFromText = detectAttendanceStatus(blockText);
+          const permissionType = statusFromText === 'present' ? detectPermissionType(blockText) : '';
+          const hasPerm = !!permissionType;
 
           let checkIn = '', checkOut = '', pdfLate = 0, pdfEarly = 0, status = 'present', leaveLabel = '';
-          if (isLeave) {
-            status = 'leave'; leaveLabel = /مرضية/.test(blockText) ? 'اجازة مرضية' : (/اضطرارية/.test(blockText) ? 'اجازة اضطرارية' : 'اجازة سنوية');
-          } else if (isAbsent) {
-            status = 'absent'; leaveLabel = 'غياب';
+          if (statusFromText === 'absent') {
+            status = 'absent'; leaveLabel = /غير\s+رسمي/.test(blockText) ? 'غياب غير رسمي' : (/رسمي/.test(blockText) ? 'غياب رسمي' : 'غياب');
+          } else if (statusFromText === 'leave') {
+            status = 'leave'; leaveLabel = /مرضيه/.test(blockText) ? 'اجازة مرضية' : (/اضطراريه/.test(blockText) ? 'اجازة اضطرارية' : 'اجازة سنوية');
           } else {
             const timeTokens = blockItems.map((it) => ({ ...it, t: detectTimeFromText(it.str) })).filter((it) => it.t !== null).sort((a, b) => a.x - b.x);
             if (timeTokens.length >= 2) {
@@ -3485,7 +3509,7 @@
                 else pdfEarly = dVal;
               }
             }
-            if (hasPerm) leaveLabel = 'شخصي - طارئ';
+            if (hasPerm) leaveLabel = permissionType;
           }
 
           allRecords.push({
@@ -3494,7 +3518,7 @@
             name, id: entry.id, status, checkIn, checkOut, pdfLate, pdfEarly,
             schoolIn: schoolName, schoolOut: schoolName, leaveLabel,
             hasPermission: status === 'present' && hasPerm,
-            permType: status === 'present' && hasPerm ? 'شخصي - طارئ' : '',
+            permType: status === 'present' && hasPerm ? permissionType : '',
             permFrom: '', permTo: '', permMinsOverride: null, permIsMidday: false, notes: '',
           });
         }
@@ -3520,18 +3544,18 @@
         const idMatch = clean.match(/\b(1\d{9})\b/);
         if (!idMatch) continue;
         const times = (clean.match(/\b\d{1,2}:\d{2}\b/g) || []).slice(0, 4);
-        const isLeave = /اجازة|إجازة|مرضية|سنوية/.test(clean);
-        const isAbsent = /غياب|غائب/.test(clean);
-        const hasPerm = /شخصي|طارئ|استئذان/.test(clean);
+        const statusFromText = detectAttendanceStatus(clean);
+        const permissionType = statusFromText === 'present' ? detectPermissionType(clean) : '';
+        const hasPerm = !!permissionType;
         let name = clean.replace(idMatch[1], '').replace(/\b\d{1,2}:\d{2}\b/g, '').replace(/غياب|اجازة سنوية|اجازة مرضية|شخصي - طارئ/g, '').replace(/\s+/g, ' ').trim().slice(0, 35) || `معلم ${serial}`;
         records.push({
           rowId: `paste_${idMatch[1]}_${serial}`, serial: serial++, name, id: idMatch[1],
-          status: isLeave ? 'leave' : (isAbsent ? 'absent' : 'present'),
+          status: statusFromText,
           checkIn: times[0] || '', checkOut: normalizeCheckOut24(times[1] || ''),
           pdfLate: times[2] ? parseDurationToMinutes(times[2]) : 0, pdfEarly: times[3] ? parseDurationToMinutes(times[3]) : 0,
           schoolIn: state.settings.defaultSchool, schoolOut: state.settings.defaultSchool,
-          leaveLabel: isLeave ? 'اجازة سنوية' : (isAbsent ? 'غياب' : (hasPerm ? 'شخصي - طارئ' : '')),
-          hasPermission: !isLeave && !isAbsent && hasPerm, permType: hasPerm ? 'شخصي - طارئ' : '',
+          leaveLabel: statusFromText === 'absent' ? (/غير\s+رسمي/.test(clean) ? 'غياب غير رسمي' : (/رسمي/.test(clean) ? 'غياب رسمي' : 'غياب')) : (statusFromText === 'leave' ? 'اجازة' : (hasPerm ? permissionType : '')),
+          hasPermission: statusFromText === 'present' && hasPerm, permType: statusFromText === 'present' && hasPerm ? permissionType : '',
           permFrom: '', permTo: '', permMinsOverride: null, permIsMidday: false, notes: 'مستورد نصياً',
         });
       }
