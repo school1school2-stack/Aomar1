@@ -2412,10 +2412,10 @@
         const idMatch = r.text.match(/\b([12]\d{9})\b/);
         if (!idMatch) continue;
         const nid = idMatch[1];
-        if (seenIds.has(nid)) continue;
-        seenIds.add(nid);
-
-        const times = (r.text.match(/\b\d{1,2}:\d{2}\b/g) || []).map((t) => minsToHHMM(timeToMins(t)));
+        const times = (r.text.match(/\b\d{1,2}:\d{2}\b/g) || []).map((t) => {
+          const m = timeToMins(t);
+          return m !== null ? minsToHHMM(m) : null;
+        }).filter(Boolean);
         const isAbsent = /غياب|غائب/.test(r.text);
         const isLeave = /اجازة|إجازة|مرضية|اضطرارية/.test(r.text);
         const hasPerm = /شخصي|طارئ|استئذان/.test(r.text);
@@ -2446,7 +2446,7 @@
             // إذا كان الوقت الثاني صغيراً جداً (أقل من 5 ساعات) فهو غالباً مدة تأخر وليس وقت انصراف
             if (secondMin !== null && secondMin < 300) {
               pdfLate = secondMin;
-              checkOut = normalizeCheckOut24(times[2]);
+              checkOut = times[2] ? normalizeCheckOut24(times[2]) : '';
               if (times[3]) pdfEarly = timeToMins(times[3]) || 0;
             } else {
               checkOut = normalizeCheckOut24(times[1]);
