@@ -194,6 +194,9 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
+          <button onclick="openUploadModal('pdf')" class="rounded-xl bg-amber-400 hover:bg-amber-300 border border-amber-500/30 px-3 py-1.5 text-xs font-bold text-slate-900 shadow-sm transition cursor-pointer">
+            📄 رفع PDF
+          </button>
           <button onclick="toggleViewMode()" class="rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-3 py-1.5 text-xs font-bold text-indigo-800 transition cursor-pointer">
             🧮 <span id="viewModeToggleText">المجموع التراكمي لكل الأيام</span>
           </button>
@@ -209,6 +212,22 @@
 
     <!-- المحتوى الرئيسي -->
     <main class="flex-1 mx-auto w-full max-w-7xl px-4 py-4 space-y-4">
+      <!-- أداة رفع ملف PDF السريعة والبارزة -->
+      <div class="rounded-2xl border-2 border-dashed border-amber-400 bg-amber-50/80 px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+        <div class="flex items-center gap-3">
+          <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-400 text-slate-900 text-lg font-bold shadow-sm">
+            📄
+          </div>
+          <div>
+            <div class="text-xs sm:text-sm font-bold text-slate-800">أداة رفع تقارير حضوري (PDF)</div>
+            <div class="text-[11px] text-slate-600">اضغط هنا لاختيار ملف أو عدة ملفات PDF أو اسحبها وأفلتها مباشرةً على الصفحة</div>
+          </div>
+        </div>
+        <button type="button" onclick="openUploadModal('pdf')" class="inline-flex items-center gap-2 rounded-xl bg-huduri-700 hover:bg-huduri-800 px-5 py-2.5 text-xs font-bold text-white shadow-sm transition cursor-pointer">
+          ⬆️ اختيار ورفع ملف PDF
+        </button>
+      </div>
+
       <!-- شريط حالة الحساب -->
       <div class="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-white border border-slate-200 px-4 py-2 text-[11px] text-slate-600 shadow-sm">
         <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
