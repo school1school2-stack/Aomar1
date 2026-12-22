@@ -1773,86 +1773,335 @@
     }
 
     // =========================================================================
-    // دوال العرض الرئيسية للجدول والمؤشرات
+    // دوال مركز التقارير والتحليلات الشامل
     // =========================================================================
+    function openReportsCenter() {
+      closeAllDropdowns();
+      populateReportMonths();
+      setReportPeriod(reportState.period || 'all', false);
+      setReportType(reportState.type || 'summary', false);
+      renderReportPreview();
+      openModal('reportsModal');
+    }
+
+    function populateReportMonths() {
+      const sel = document.getElementById('reportMonthSelect');
+      if (!sel) return;
+      const monthNamesAr = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+      const monthsSet = new Set(Object.keys(state.days || {}).map((dk) => dk.slice(0, 7)));
+      const months = Array.from(monthsSet).sort().reverse();
+      if (!months.length) {
+        sel.innerHTML = '<option value="">لا توجد أشهر</option>';
+        return;
+      }
+      if (!reportState.month || !monthsSet.has(reportState.month)) {
+        reportState.month = months[0];
+      }
+      sel.innerHTML = months.map((mk) => {
+        const [y, m] = mk.split('-');
+        const label = `${monthNamesAr[Math.max(0, parseInt(m, 10) - 1)] || m} ${y}`;
+        return `<option value="${escapeHtml(mk)}" ${mk === reportState.month ? 'selected' : ''}>${escapeHtml(label)}</option>`;
+      }).join('');
+    }
+
+    function setReportPeriod(period, shouldRender = true) {
+      reportState.period = period;
+      document.querySelectorAll('.rep-period-btn').forEach((btn) => {
+        const active = btn.dataset.period === period;
+        btn.className = active
+          ? 'rep-period-btn rounded-xl bg-huduri-800 text-white px-3.5 py-2 text-xs font-bold shadow-sm transition cursor-pointer'
+          : 'rep-period-btn rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 px-3.5 py-2 text-xs font-bold transition cursor-pointer';
+      });
+      const wrap = document.getElementById('reportMonthPickerWrap');
+      if (wrap) wrap.classList.toggle('hidden', period !== 'monthly');
+      if (shouldRender) renderReportPreview();
+    }
+
+    function setReportType(type, shouldRender = true) {
+      reportState.type = type;
+      document.querySelectorAll('.rep-type-btn').forEach((btn) => {
+        const active = btn.dataset.rtype === type;
+        btn.className = active
+          ? 'rep-type-btn rounded-2xl p-3 text-center border-2 border-huduri-700 bg-huduri-50 text-huduri-900 shadow-sm transition cursor-pointer'
+          : 'rep-type-btn rounded-2xl p-3 text-center border-2 border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition cursor-pointer';
+      });
+      if (shouldRender) renderReportPreview();
+    }
+
+    function getActiveReportData() {
+      const allDayKeys = Object.keys(state.days || {}).sort();
+      let filteredKeys = allDayKeys.slice();
+      let periodLabel = `جميع الأيام المحفوظة (${allDayKeys.length} يوم)`;
+
+      if (reportState.period === 'daily') {
+        filteredKeys = state.activeDayKey && state.days[state.activeDayKey] ? [state.activeDayKey] : [];
+        const d = state.days[state.activeDayKey];
+        periodLabel = d ? d.label : 'اليوم المحدد';
+      } else if (reportState.period === 'monthly') {
+        const sel = document.getElementById('reportMonthSelect');
+        const mKey = (sel && sel.value) || reportState.month || '';
+        reportState.month = mKey;
+        filteredKeys = allDayKeys.filter((dk) => dk.startsWith(mKey));
+        periodLabel = `ملخص شهر ${mKey} (${filteredKeys.length} يوم)`;
+      } else if (reportState.period === 'sem1') {
+        filteredKeys = allDayKeys.filter((dk) => {
+          const m = parseInt(dk.slice(5, 7), 10);
+          return m >= 8 && m <= 12;
+        });
+        periodLabel = `الفصل الدراسي الأول (${filteredKeys.length} يوم)`;
+      } else if (reportState.period === 'sem2') {
+        filteredKeys = allDayKeys.filter((dk) => {
+          const m = parseInt(dk.slice(5, 7), 10);
+          return m >= 1 && m <= 7;
+        });
+        periodLabel = `الفصل الدراسي الثاني (${filteredKeys.length} يوم)`;
+      }
+
+      let list = Object.values(buildCumulativeMap(filteredKeys));
+      let title = 'تقرير إجمالي المعلمين';
+
+      if (reportState.type === 'most_disciplined') {
+        title = 'تقرير المعلمين الأكثر انضباطاً';
+        list.sort((a, b) => a.totalEffectiveMin - b.totalEffectiveMin || a.absentDays - b.absentDays || b.presentDays - a.presentDays);
+      } else if (reportState.type === 'most_late') {
+        title = 'تقرير المعلمين الأكثر تأخراً';
+        list = list.filter((x) => x.totalLateMin > 0).sort((a, b) => b.totalLateMin - a.totalLateMin);
+      } else if (reportState.type === 'most_absent') {
+        title = 'تقرير المعلمين الأكثر غياباً وإجازات';
+        list = list.filter((x) => (x.absentDays + x.leaveDays) > 0).sort((a, b) => b.absentDays - a.absentDays || b.leaveDays - a.leaveDays);
+      } else if (reportState.type === 'most_early') {
+        title = 'تقرير المعلمين الأكثر انصرافاً مبكراً';
+        list = list.filter((x) => x.totalEarlyMin > 0).sort((a, b) => b.totalEarlyMin - a.totalEarlyMin);
+      } else if (reportState.type === 'most_perm') {
+        title = 'تقرير المعلمين الأكثر استئذاناً';
+        list = list.filter((x) => x.permDays > 0).sort((a, b) => b.permDays - a.permDays || b.totalPermMin - a.totalPermMin);
+      } else {
+        list.sort((a, b) => (a.serial || 9999) - (b.serial || 9999));
+      }
+
+      return { title, periodLabel, list, daysCount: filteredKeys.length };
+    }
+
+    function renderReportPreview() {
+      const data = getActiveReportData();
+      const titleEl = document.getElementById('reportPreviewTitle');
+      const subEl = document.getElementById('reportPreviewSub');
+      const sumEl = document.getElementById('reportPeriodSummary');
+      const bodyEl = document.getElementById('reportPreviewBody');
+      if (titleEl) titleEl.textContent = data.title;
+      if (subEl) subEl.textContent = `${data.periodLabel} • عدد النتائج: ${data.list.length} معلم`;
+      if (sumEl) sumEl.textContent = `${data.daysCount} يوم مشمول بالتقرير`;
+      if (!bodyEl) return;
+
+      if (!data.list.length) {
+        bodyEl.innerHTML = `<div class="py-10 text-center text-xs font-bold text-slate-400">لا توجد بيانات مطابقة لنوع التقرير والفترة الزمنية المختارة.</div>`;
+        return;
+      }
+
+      const rows = data.list.map((it, idx) => `
+        <tr class="border-b border-slate-100 hover:bg-slate-50 text-xs">
+          <td class="px-2.5 py-2.5 text-center font-bold text-slate-400 tabular-nums">${idx + 1}</td>
+          <td class="px-3 py-2.5 font-bold text-slate-800">${escapeHtml(it.name)}</td>
+          <td class="px-2.5 py-2.5 text-center tabular-nums text-slate-500">${escapeHtml(it.id || '-')}</td>
+          <td class="px-2.5 py-2.5 text-center font-bold text-emerald-700 tabular-nums">${it.presentDays}/${it.daysTotal}</td>
+          <td class="px-2.5 py-2.5 text-center text-rose-700 font-semibold">${it.absentDays} غ / ${it.leaveDays} إ</td>
+          <td class="px-2.5 py-2.5 text-center tabular-nums font-bold ${it.totalLateMin > 0 ? 'text-amber-700' : 'text-slate-300'}">${it.totalLateMin ? minsToHHMM(it.totalLateMin) : '-'}</td>
+          <td class="px-2.5 py-2.5 text-center tabular-nums font-bold ${it.totalEarlyMin > 0 ? 'text-rose-700' : 'text-slate-300'}">${it.totalEarlyMin ? minsToHHMM(it.totalEarlyMin) : '-'}</td>
+          <td class="px-2.5 py-2.5 text-center tabular-nums font-bold ${it.permDays > 0 ? 'text-purple-700' : 'text-slate-300'}">${it.permDays ? `${it.permDays} (${minsToHHMM(it.totalPermMin)})` : '-'}</td>
+          <td class="px-2.5 py-2.5 text-center tabular-nums font-bold text-slate-900">${minsToHHMM(it.totalEffectiveMin)}</td>
+        </tr>
+      `).join('');
+
+      bodyEl.innerHTML = `
+        <table class="w-full min-w-[700px] text-right border-collapse">
+          <thead class="bg-slate-100 text-[11px] font-bold text-slate-600">
+            <tr>
+              <th class="px-2.5 py-2.5 text-center w-10">#</th>
+              <th class="px-3 py-2.5">اسم المعلم</th>
+              <th class="px-2.5 py-2.5 text-center">رقم الهوية</th>
+              <th class="px-2.5 py-2.5 text-center">الحضور</th>
+              <th class="px-2.5 py-2.5 text-center">غياب/إجازة</th>
+              <th class="px-2.5 py-2.5 text-center">التأخر</th>
+              <th class="px-2.5 py-2.5 text-center">انصراف مبكر</th>
+              <th class="px-2.5 py-2.5 text-center">الاستئذانات</th>
+              <th class="px-2.5 py-2.5 text-center">المجموع الكلي</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+      `;
+    }
+
+    // حساب إحصائيات اليوم المحدد لبطاقات المؤشرات الرئيسية والتقارير
+    function calculateDayStats(day) {
+      if (!day || !Array.isArray(day.records)) {
+        return { total: 0, present: 0, absent: 0, absentPure: 0, leaveCount: 0, lateCount: 0, lateMins: 0, earlyCount: 0, earlyMins: 0, permCount: 0, permMins: 0, grandMins: 0 };
+      }
+      const hiddenKeys = new Set(state.hiddenTeacherKeys || []);
+      let total = 0, present = 0, absentPure = 0, leaveCount = 0;
+      let lateCount = 0, lateMins = 0, earlyCount = 0, earlyMins = 0, permCount = 0, permMins = 0, grandMins = 0;
+
+      for (const rec of day.records) {
+        if (hiddenKeys.has(getTeacherIdentityKey(rec))) continue;
+        total++;
+        const m = computeRecordMetrics(rec, day);
+        if (rec.status === 'present') {
+          present++;
+          if (m.lateMin > 0) { lateCount++; lateMins += m.lateMin; }
+          if (m.earlyMin > 0) { earlyCount++; earlyMins += m.earlyMin; }
+          if (rec.hasPermission) { permCount++; permMins += m.permMin; }
+          grandMins += m.effectiveTotalMin;
+        } else if (rec.status === 'absent') {
+          absentPure++;
+        } else {
+          leaveCount++;
+        }
+      }
+      return { total, present, absent: absentPure + leaveCount, absentPure, leaveCount, lateCount, lateMins, earlyCount, earlyMins, permCount, permMins, grandMins };
+    }
+
+    // تحديث مظهر أزرار التصفية السريعة
+    function renderFilterPills() {
+      document.querySelectorAll('.filter-pill').forEach((btn) => {
+        const active = btn.dataset.filter === state.filter;
+        btn.className = active
+          ? 'filter-pill rounded-xl bg-huduri-800 text-white px-3 py-2 text-xs font-bold shadow-sm transition cursor-pointer'
+          : 'filter-pill rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2 text-xs font-bold transition cursor-pointer';
+      });
+    }
+
+    // رسم الجدول الرئيسي (يومي أو تراكمي)
+    function renderTable() {
+      const thead = document.getElementById('tableHead');
+      const tbody = document.getElementById('tableBody');
+      const mobileBox = document.getElementById('mobileCardsContainer');
+      const tableWrap = document.getElementById('tableWrapper');
+      const emptyState = document.getElementById('emptyState');
+      if (!thead || !tbody || !mobileBox || !tableWrap || !emptyState) return;
+
+      const day = state.days[state.activeDayKey];
+      if (!day) {
+        tableWrap.classList.add('hidden');
+        mobileBox.classList.add('hidden');
+        emptyState.classList.remove('hidden');
+        return;
+      }
+
+      const searchInput = document.getElementById('searchInput');
+      const rawQ = searchInput ? searchInput.value : '';
+      const clearBtn = document.getElementById('clearSearchBtn');
+      if (clearBtn) clearBtn.classList.toggle('hidden', !rawQ);
+      const searchQ = normalizeArabic(rawQ).toLowerCase();
+      const sortMode = (document.getElementById('sortSelect')?.value) || 'serial';
+      const threshold = Math.max(60, Number(state.settings.deductThresholdMins) || 420);
+      const cumMap = buildCumulativeMap();
+
+      const cumNotice = document.getElementById('cumulativeHeaderNotice');
+      if (state.viewMode === 'cumulative') {
+        if (cumNotice) {
+          cumNotice.classList.remove('hidden');
+          const daysListEl = document.getElementById('cumDaysListText');
+          if (daysListEl) daysListEl.textContent = `${Object.keys(state.days).length} يوم`;
+        }
+        renderCumulativeTable(thead, tbody, mobileBox, tableWrap, emptyState, cumMap, searchQ, sortMode, threshold);
+      } else {
+        if (cumNotice) cumNotice.classList.add('hidden');
+        renderDailyTable(thead, tbody, mobileBox, tableWrap, emptyState, day, cumMap, searchQ, sortMode, threshold);
+      }
+    }
+
+    // تحديث الواجهة بالكامل (أو صفحة المعلم المستقلة في وضع المشاركة)
     function renderAll() {
       if (isTeacherPublicMode) {
         renderPublicTeacherPage(publicTeacherId);
         return;
       }
-      renderHeaderAndArchive();
-      renderKPIs();
-      renderFilterPills();
-      renderTable();
-    }
 
-    function renderHeaderAndArchive() {
-      const dayKeys = Object.keys(state.days).sort().reverse();
+      const dayKeys = Object.keys(state.days || {}).sort().reverse();
+      if (!dayKeys.length) {
+        const sample = buildDefaultThursdaySample();
+        state.days = { [sample.dayKey]: sample };
+        state.activeDayKey = sample.dayKey;
+      } else if (!state.days[state.activeDayKey]) {
+        state.activeDayKey = dayKeys[0];
+      }
+
       const day = state.days[state.activeDayKey];
-      document.getElementById('shiftBadgeHeader').innerHTML = `الدوام: <span class="tabular-nums">${getOfficialShift(day).start} - ${getOfficialShift(day).end}</span>`;
-      document.getElementById('headerSchoolName').textContent = (day && day.schoolName) || state.settings.defaultSchool;
-      document.getElementById('headerDateLabel').textContent = state.viewMode === 'cumulative' ? `المجموع التراكمي (${dayKeys.length} أيام)` : (day ? day.label : '-');
-      const sourceBtn = document.getElementById('viewSourcePdfBtn');
-      if (sourceBtn) sourceBtn.classList.toggle('hidden', !(day && Array.isArray(day.sourcePageImages) && day.sourcePageImages.length));
-      document.getElementById('daysCountBadge').textContent = `${dayKeys.length} ${dayKeys.length === 1 ? 'يوم محفوظ' : (dayKeys.length === 2 ? 'يومان محفوظان' : 'أيام محفوظة')}`;
-      document.getElementById('daySelector').innerHTML = dayKeys.map((dk) => {
-        const d = state.days[dk];
-        return `<option value="${escapeHtml(dk)}" ${dk === state.activeDayKey ? 'selected' : ''}>${escapeHtml(d.label)}${d.isSample ? ' • نموذج مرفق' : ''} (${d.records.length} معلم)</option>`;
-      }).join('');
+      const shift = getOfficialShift(day);
 
-      const vBtn = document.getElementById('viewModeToggleBtn');
-      const vTxt = document.getElementById('viewModeToggleText');
+      // تحديث الهيدر ومعلومات الدوام
+      const shiftBadge = document.getElementById('shiftBadgeHeader');
+      if (shiftBadge) shiftBadge.innerHTML = `الدوام: <span class="tabular-nums">${shift.start} - ${shift.end}</span>`;
+      const schoolEl = document.getElementById('headerSchoolName');
+      if (schoolEl) schoolEl.textContent = day.schoolName || state.settings.defaultSchool || MAIN_SCHOOL_DEFAULT;
+      const dateEl = document.getElementById('headerDateLabel');
+      if (dateEl) dateEl.textContent = day.label || day.dayKey;
+
+      // تحديث شريط الإعدادات أسفل البحث
+      const infoShift = document.getElementById('infoShiftMode');
+      if (infoShift) infoShift.textContent = `${state.settings.calcMode === 'pdf_first' ? 'مطابق لـ PDF' : 'تلقائي دقيق'} (${shift.start} - ${shift.end})`;
+      const infoPerm = document.getElementById('infoPermMode');
+      if (infoPerm) infoPerm.textContent = state.settings.permMode === 'deduct' ? 'يُخصم من التأخر والانصراف' : 'يُعرض مستقلاً عن التأخر والانصراف';
+      const infoGrace = document.getElementById('infoGrace');
+      if (infoGrace) infoGrace.textContent = `${state.settings.graceMins || 0} دقيقة`;
+      const infoDeduct = document.getElementById('infoDeduct');
+      if (infoDeduct) {
+        const dm = state.settings.deductThresholdMins || 420;
+        infoDeduct.textContent = `${Math.round((dm / 60) * 10) / 10} ساعات (${dm} د)`;
+      }
+
+      // تحديث قائمة اختيار الأيام
+      const daySel = document.getElementById('daySelector');
+      if (daySel) {
+        daySel.innerHTML = Object.keys(state.days).sort().reverse().map((dk) => {
+          const d = state.days[dk];
+          return `<option value="${escapeHtml(dk)}" ${dk === state.activeDayKey ? 'selected' : ''}>${escapeHtml(d.label || dk)}</option>`;
+        }).join('');
+      }
+
+      const daysCountBadge = document.getElementById('daysCountBadge');
+      if (daysCountBadge) {
+        const cnt = Object.keys(state.days).length;
+        daysCountBadge.textContent = cnt === 1 ? '1 يوم محفوظ' : `${cnt} أيام محفوظة`;
+      }
+
+      const toggleText = document.getElementById('viewModeToggleText');
+      if (toggleText) toggleText.textContent = state.viewMode === 'daily' ? 'المجموع التراكمي لكل الأيام' : 'العودة للعرض اليومي';
+
+      const srcBtn = document.getElementById('viewSourcePdfBtn');
+      if (srcBtn) srcBtn.classList.toggle('hidden', !(day && Array.isArray(day.sourcePageImages) && day.sourcePageImages.length > 0));
+
+      // تحديث بطاقات المؤشرات الرئيسية (KPIs)
       if (state.viewMode === 'cumulative') {
-        vBtn.className = 'inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition cursor-pointer';
-        vTxt.textContent = 'العودة للعرض اليومي';
-        document.getElementById('cumulativeHeaderNotice').classList.remove('hidden');
-        document.getElementById('cumDaysListText').textContent = `${dayKeys.length} يوم`;
+        const cumList = Object.values(buildCumulativeMap());
+        const totalPresentDays = cumList.reduce((s, x) => s + x.presentDays, 0);
+        const totalDaysAll = cumList.reduce((s, x) => s + x.daysTotal, 0);
+        const totalLateMin = cumList.reduce((s, x) => s + x.totalLateMin, 0);
+        const totalLateTeachers = cumList.filter((x) => x.totalLateMin > 0).length;
+        const totalEarlyMin = cumList.reduce((s, x) => s + x.totalEarlyMin, 0);
+        const totalEarlyTeachers = cumList.filter((x) => x.totalEarlyMin > 0).length;
+        const totalGrandMin = cumList.reduce((s, x) => s + x.totalEffectiveMin, 0);
+        const totalPermCount = cumList.reduce((s, x) => s + x.permDays, 0);
+        const totalAbsent = cumList.reduce((s, x) => s + x.absentDays, 0);
+        const totalLeave = cumList.reduce((s, x) => s + x.leaveDays, 0);
+
+        document.getElementById('kpiPresentTitle').textContent = 'إجمالي أيام الحضور (تراكمي)';
+        document.getElementById('kpiPresentCount').textContent = totalPresentDays;
+        document.getElementById('kpiTotalCount').textContent = `من ${totalDaysAll}`;
+        document.getElementById('kpiLateTitle').textContent = 'مجموع التأخر التراكمي';
+        document.getElementById('kpiLateTime').textContent = minsToHHMM(totalLateMin);
+        document.getElementById('kpiLateSub').textContent = `${totalLateTeachers} معلمين (${totalLateMin} د)`;
+        document.getElementById('kpiEarlyTitle').textContent = 'مجموع الانصراف التراكمي';
+        document.getElementById('kpiEarlyTime').textContent = minsToHHMM(totalEarlyMin);
+        document.getElementById('kpiEarlySub').textContent = `${totalEarlyTeachers} معلمين (${totalEarlyMin} د)`;
+        document.getElementById('kpiGrandTitle').textContent = 'المجموع الكلي التراكمي';
+        document.getElementById('kpiGrandTime').textContent = minsToHHMM(totalGrandMin);
+        document.getElementById('kpiGrandMins').textContent = `${totalGrandMin} دقيقة إجمالاً`;
+        document.getElementById('kpiPermBadge').textContent = `استئذان: ${totalPermCount}`;
+        document.getElementById('kpiAbsentTitle').textContent = 'إجمالي الغياب والإجازات';
+        document.getElementById('kpiAbsentCount').textContent = totalAbsent + totalLeave;
+        document.getElementById('kpiAbsentBreakdown').textContent = `${totalAbsent} غياب • ${totalLeave} إجازة`;
       } else {
-        vBtn.className = 'inline-flex items-center gap-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 px-3.5 py-2 text-xs font-bold text-indigo-700 ring-1 ring-indigo-200 transition cursor-pointer';
-        vTxt.textContent = 'المجموع التراكمي لكل الأيام';
-        document.getElementById('cumulativeHeaderNotice').classList.add('hidden');
-      }
-
-      const ver = document.getElementById('verificationBanner');
-      if (state.viewMode === 'daily' && day) {
-        const calc = calculateDayStats(day);
-        const badges = [];
-        if (day.pdfStats) {
-          const ok = day.pdfStats.employees === calc.total && day.pdfStats.present === calc.present && day.pdfStats.absent === calc.absent && day.pdfStats.late === calc.lateCount && day.pdfStats.early === calc.earlyCount;
-          badges.push(ok ? `<span class="inline-flex items-center gap-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-1 font-bold">✅ مطابق 100% لإحصائيات حضوري</span>` : `<span class="inline-flex items-center gap-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 px-2.5 py-1 font-semibold">⚠️ تم تعديل البيانات مقارنةً بملف PDF الأصلي</span>`);
-        }
-        if (day.isSample) badges.push(`<span class="inline-flex items-center gap-1 rounded-full bg-sky-50 text-sky-700 border border-sky-200 px-2.5 py-1 font-semibold">نموذج مأخوذ من ملف الخميس المرفق</span>`);
-        ver.innerHTML = badges.join('');
-      } else { ver.innerHTML = ''; }
-
-      document.getElementById('infoShiftMode').textContent = `${state.settings.calcMode === 'auto' ? 'تلقائي دقيق' : 'اعتماد أرقام PDF'} (${getOfficialShift(day).start} - ${getOfficialShift(day).end})`;
-      document.getElementById('infoPermMode').textContent = state.settings.permMode === 'deduct' ? 'يُخصم من التأخر/الانصراف' : 'يُعرض مستقلاً عن التأخر/الانصراف';
-      document.getElementById('infoGrace').textContent = `${state.settings.graceMins} دقيقة`;
-      document.getElementById('infoDeduct').textContent = `${minsToHHMM(state.settings.deductThresholdMins)} (${state.settings.deductThresholdMins} د)`;
-      updateLastSavedUI();
-    }
-
-    function calculateDayStats(dayObj) {
-      let total = 0, present = 0, absent = 0, absentPure = 0, leaveCount = 0, lateCount = 0, lateMins = 0, earlyCount = 0, earlyMins = 0, permCount = 0, permMins = 0;
-      for (const r of dayObj.records || []) {
-        total++;
-        if (r.status === 'present') {
-          present++;
-          const m = computeRecordMetrics(r, dayObj);
-          if (m.lateMin > 0) { lateCount++; lateMins += m.lateMin; }
-          if (m.earlyMin > 0) { earlyCount++; earlyMins += m.earlyMin; }
-          if (r.hasPermission) { permCount++; permMins += m.permMin; }
-        } else {
-          absent++;
-          if (r.status === 'absent') absentPure++; else leaveCount++;
-        }
-      }
-      return { total, present, absent, absentPure, leaveCount, lateCount, lateMins, earlyCount, earlyMins, permCount, permMins, grandMins: lateMins + earlyMins };
-    }
-
-    function renderKPIs() {
-      if (state.viewMode === 'daily') {
-        const day = state.days[state.activeDayKey]; if (!day) return;
         const st = calculateDayStats(day);
         document.getElementById('kpiPresentTitle').textContent = 'إجمالي المعلمين / الحضور';
         document.getElementById('kpiPresentCount').textContent = st.present;
@@ -1866,73 +2115,25 @@
         document.getElementById('kpiGrandTitle').textContent = 'المجموع الكلي (تأخر + انصراف)';
         document.getElementById('kpiGrandTime').textContent = minsToHHMM(st.grandMins);
         document.getElementById('kpiGrandMins').textContent = `${st.grandMins} دقيقة إجمالاً`;
-        document.getElementById('kpiPermBadge').textContent = `استئذان: ${st.permCount} (${minsToHHMM(st.permMins)})`;
+        document.getElementById('kpiPermBadge').textContent = `استئذان: ${st.permCount}`;
         document.getElementById('kpiAbsentTitle').textContent = 'غائبو اليوم والإجازات';
         document.getElementById('kpiAbsentCount').textContent = st.absent;
         document.getElementById('kpiAbsentBreakdown').textContent = `${st.absentPure} غياب • ${st.leaveCount} إجازة`;
-      } else {
-        const cumList = Object.values(buildCumulativeMap());
-        const numDays = Object.keys(state.days).length;
-        const totLate = cumList.reduce((s, x) => s + x.totalLateMin, 0);
-        const totEarly = cumList.reduce((s, x) => s + x.totalEarlyMin, 0);
-        const totPerm = cumList.reduce((s, x) => s + x.totalPermMin, 0);
-        const totPermDays = cumList.reduce((s, x) => s + x.permDays, 0);
-        const totAbsPure = cumList.reduce((s, x) => s + x.absentDays, 0);
-        const totLeave = cumList.reduce((s, x) => s + x.leaveDays, 0);
-        document.getElementById('kpiPresentTitle').textContent = 'إجمالي المعلمين بالأرشيف';
-        document.getElementById('kpiPresentCount').textContent = cumList.length;
-        document.getElementById('kpiTotalCount').textContent = `عبر ${numDays} يوم`;
-        document.getElementById('kpiLateTitle').textContent = 'مجموع التأخر التراكمي';
-        document.getElementById('kpiLateTime').textContent = minsToHHMM(totLate);
-        document.getElementById('kpiLateSub').textContent = `${cumList.filter(x => x.totalLateMin > 0).length} معلم (${totLate} د)`;
-        document.getElementById('kpiEarlyTitle').textContent = 'مجموع الانصراف التراكمي';
-        document.getElementById('kpiEarlyTime').textContent = minsToHHMM(totEarly);
-        document.getElementById('kpiEarlySub').textContent = `${cumList.filter(x => x.totalEarlyMin > 0).length} معلم (${totEarly} د)`;
-        document.getElementById('kpiGrandTitle').textContent = 'التراكمي الكلي (تأخر + انصراف)';
-        document.getElementById('kpiGrandTime').textContent = minsToHHMM(totLate + totEarly);
-        document.getElementById('kpiGrandMins').textContent = `${totLate + totEarly} دقيقة إجمالاً`;
-        document.getElementById('kpiPermBadge').textContent = `استئذانات: ${totPermDays} (${minsToHHMM(totPerm)})`;
-        document.getElementById('kpiAbsentTitle').textContent = 'إجمالي أيام الغياب والإجازات';
-        document.getElementById('kpiAbsentCount').textContent = totAbsPure + totLeave;
-        document.getElementById('kpiAbsentBreakdown').textContent = `${totAbsPure} غياب • ${totLeave} إجازة`;
-      }
-    }
-
-    function renderFilterPills() {
-      document.querySelectorAll('.filter-pill').forEach((p) => {
-        p.className = state.filter === p.dataset.filter
-          ? 'filter-pill rounded-xl bg-huduri-800 text-white px-3 py-2 text-xs font-bold shadow-sm transition cursor-pointer'
-          : 'filter-pill rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2 text-xs font-bold transition cursor-pointer';
-      });
-    }
-
-    function renderTable() {
-      const searchQ = normalizeArabic(document.getElementById('searchInput').value).toLowerCase();
-      document.getElementById('clearSearchBtn').classList.toggle('hidden', !searchQ);
-      const sortMode = document.getElementById('sortSelect').value;
-      const thead = document.getElementById('tableHead');
-      const tbody = document.getElementById('tableBody');
-      const mobileBox = document.getElementById('mobileCardsContainer');
-      const tableWrap = document.getElementById('tableWrapper');
-      const emptyState = document.getElementById('emptyState');
-      const cumMap = buildCumulativeMap();
-      const threshold = Math.max(60, state.settings.deductThresholdMins || 420);
-
-      if (state.viewMode === 'cumulative') {
-        renderCumulativeTable(thead, tbody, mobileBox, tableWrap, emptyState, cumMap, searchQ, sortMode, threshold);
-        return;
       }
 
-      const day = state.days[state.activeDayKey];
-      if (!day) return;
+      renderFilterPills();
+      renderTable();
+      updateLastSavedUI();
+    }
 
+    function renderDailyTable(thead, tbody, mobileBox, tableWrap, emptyState, day, cumMap, searchQ, sortMode, threshold) {
       thead.innerHTML = `
         <tr class="text-[11px] font-bold text-slate-600 border-b border-slate-200 bg-slate-50">
           <th class="px-3 py-3 text-center w-10">#</th>
           <th class="px-3 py-3 bg-emerald-50/70 text-huduri-900 min-w-[180px]">اسم المعلم</th>
-          <th class="px-3 py-3 text-center min-w-[195px]">حالة اليوم</th>
-          <th class="px-3 py-3 text-center bg-amber-50/60 text-slate-800 min-w-[205px]">تأخر / انصراف مبكر / استئذان</th>
-          <th class="px-3 py-3 text-center bg-slate-100/90 text-slate-800 min-w-[100px]">= مجموع اليوم</th>
+          <th class="px-3 py-3 text-center min-w-[205px]">الحالة والحضور والانصراف</th>
+          <th class="px-3 py-3 text-center bg-amber-50/60 text-amber-900 min-w-[185px]">التأخر / مبكر / استئذان</th>
+          <th class="px-3 py-3 text-center bg-slate-100 text-slate-900 min-w-[100px]">المجموع</th>
           <th class="px-3 py-3 text-center bg-indigo-50/60 text-indigo-900 min-w-[185px]">مجموع الحالات (لكل الأيام)</th>
           <th class="px-3 py-3 text-center min-w-[155px]">إجراءات</th>
         </tr>
