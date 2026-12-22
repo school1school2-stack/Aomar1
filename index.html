@@ -1885,6 +1885,9 @@
                 <button onclick="openDetailModal('${escapeHtml(rec.rowId)}')" class="rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 p-1.5 transition cursor-pointer" title="بطاقة التفاصيل والخط الزمني">
                   <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                 </button>
+                <button onclick="quickShareTeacher('${escapeHtml(rec.rowId)}')" class="rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 p-1.5 transition cursor-pointer" title="مشاركة / نسخ بطاقة المعلم (واتساب)">
+                  <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>
+                </button>
                 <button onclick="openEditModal('${escapeHtml(rec.rowId)}')" class="rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 p-1.5 transition cursor-pointer" title="تعديل البصمة أو الاستئذان">
                   <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
                 </button>
@@ -1921,6 +1924,7 @@
             <span class="text-[11px] text-slate-500">التراكمي: <strong class="tabular-nums text-slate-800">${minsToHHMM(cum.totalEffectiveMin)}</strong></span>
             <div class="flex gap-1.5">
               <button onclick="openDetailModal('${escapeHtml(rec.rowId)}')" class="rounded-lg bg-indigo-50 px-2.5 py-1 text-[11px] font-bold text-indigo-700">تفاصيل</button>
+              <button onclick="quickShareTeacher('${escapeHtml(rec.rowId)}')" class="rounded-lg bg-sky-50 px-2.5 py-1 text-[11px] font-bold text-sky-700">مشاركة</button>
               <button onclick="openEditModal('${escapeHtml(rec.rowId)}')" class="rounded-lg bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700">تعديل</button>
             </div>
           </div>
@@ -2121,6 +2125,31 @@
     }
 
     // بطاقة المعلم التفصيلية
+    function quickShareTeacher(rowId) {
+      const day = state.days[state.activeDayKey];
+      const rec = findRowById(rowId);
+      if (!day || !rec) return;
+      const m = computeRecordMetrics(rec, day);
+      const cum = buildCumulativeMap()[getTeacherIdentityKey(rec)] || { totalLateMin: 0, totalEarlyMin: 0, totalEffectiveMin: 0, permDays: 0, totalPermMin: 0 };
+      const lines = [
+        `📊 *تقرير حضور وانضباط معلم — نظام حضوري*`,
+        `👤 الاسم: ${rec.name}`,
+        `🪪 الهوية: ${rec.id || '-'}`,
+        `🏫 المدرسة: ${day.schoolName || state.settings.defaultSchool}`,
+        `📅 اليوم: ${day.label}`,
+        `────────────────`,
+        rec.status === 'present'
+          ? `✅ الحالة: حاضر\n⏰ الحضور: ${rec.checkIn || '-'} | الانصراف: ${rec.checkOut || '-'}\n⏱️ التأخر اليوم: ${minsToHHMM(m.lateMin)}\n🚪 الانصراف المبكر اليوم: ${minsToHHMM(m.earlyMin)}${rec.hasPermission ? `\n📝 الاستئذان: ${rec.permType || 'مسجل'}${m.permMin ? ` (${minsToHHMM(m.permMin)})` : ''}` : ''}`
+          : `🚫 الحالة: ${rec.leaveLabel || (rec.status === 'absent' ? 'غياب' : 'إجازة')}`,
+        `────────────────`,
+        `🧮 *التراكمي (كل الأيام):*`,
+        `تأخر: ${minsToHHMM(cum.totalLateMin)} | مبكر: ${minsToHHMM(cum.totalEarlyMin)} | المجموع: ${minsToHHMM(cum.totalEffectiveMin)}`,
+        `────────────────`,
+        OFFICIAL_FOOTER_TEXT,
+      ];
+      copyText(lines.join('\n'), `تم نسخ تقرير «${rec.name}» للمشاركة عبر واتساب!`);
+    }
+
     function openDetailModal(rowId) { const rec = findRowById(rowId); if (rec) openDetailByKey(getTeacherIdentityKey(rec)); }
 
     function openDetailByKey(identityKey) {
