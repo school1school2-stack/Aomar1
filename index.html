@@ -1527,19 +1527,130 @@
         `;
       }
 
-      const histRows = entry.history.map((h) => {
-        const r = h.rec, m = h.metrics;
+      // تجميع السجل اليومي حسب الشهر ثم الأسبوع (الأحدث أولاً) لمنع طول الصفحة
+      const monthNamesAr = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+      const monthsMap = {};
+      const sortedHist = entry.history.slice().sort((a, b) => (b.dayKey || '').localeCompare(a.dayKey || ''));
+
+      for (const h of sortedHist) {
+        const dk = h.dayKey || '0000-00-00';
+        const mKey = dk.slice(0, 7);
+        const dt = new Date(dk + 'T12:00:00');
+        let monthTitle = mKey;
+        let weekKey = 'w1';
+        let weekTitle = 'الأسبوع الأول';
+        if (!isNaN(dt.getTime())) {
+          monthTitle = `${monthNamesAr[dt.getMonth()]} ${dt.getFullYear()}`;
+          // حساب بداية الأسبوع السعودي (الأحد)
+          const dayOfWeek = dt.getDay(); // 0 = الأحد
+          const sun = new Date(dt);
+          sun.setDate(dt.getDate() - dayOfWeek);
+          const thu = new Date(sun);
+          thu.setDate(sun.getDate() + 4);
+          weekKey = sun.toISOString().slice(0, 10);
+          const sunD = `${sun.getDate()}/${sun.getMonth() + 1}`;
+          const thuD = `${thu.getDate()}/${thu.getMonth() + 1}`;
+          weekTitle = `أسبوع (${sunD} — ${thuD})`;
+        }
+
+        if (!monthsMap[mKey]) {
+          monthsMap[mKey] = { key: mKey, title: monthTitle, late: 0, early: 0, total: 0, perm: 0, permCount: 0, days: 0, absent: 0, weeks: {} };
+        }
+        const mObj = monthsMap[mKey];
+        if (!mObj.weeks[weekKey]) {
+          mObj.weeks[weekKey] = { key: weekKey, title: weekTitle, late: 0, early: 0, total: 0, perm: 0, permCount: 0, days: 0, absent: 0, items: [] };
+        }
+        const wObj = mObj.weeks[weekKey];
+
+        mObj.days++; wObj.days++;
+        if (h.rec.status === 'present') {
+          mObj.late += h.metrics.lateMin; wObj.late += h.metrics.lateMin;
+          mObj.early += h.metrics.earlyMin; wObj.early += h.metrics.earlyMin;
+          mObj.total += h.metrics.effectiveTotalMin; wObj.total += h.metrics.effectiveTotalMin;
+          if (h.rec.hasPermission) {
+            mObj.permCount++; wObj.permCount++;
+            mObj.perm += h.metrics.permMin; wObj.perm += h.metrics.permMin;
+          }
+        } else if (h.rec.status === 'absent') {
+          mObj.absent++; wObj.absent++;
+        }
+        wObj.items.push(h);
+      }
+
+      const monthKeys = Object.keys(monthsMap).sort().reverse();
+      const groupedHistoryHtml = monthKeys.map((mKey, mIdx) => {
+        const mObj = monthsMap[mKey];
+        const weekKeys = Object.keys(mObj.weeks).sort().reverse();
+        const weeksHtml = weekKeys.map((wKey, wIdx) => {
+          const wObj = mObj.weeks[wKey];
+          const wRows = wObj.items.map((h) => {
+            const r = h.rec, m = h.metrics;
+            return `
+              <tr class="text-[11px] border-t border-slate-100 hover:bg-slate-50/70">
+                <td class="px-3 py-2.5 font-semibold text-slate-700 leading-snug">${escapeHtml(h.dayLabel)}</td>
+                <td class="px-2 py-2.5 text-center">${r.status === 'present' ? '<span class="rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 font-bold">حاضر</span>' : `<span class="rounded-md bg-rose-50 text-rose-700 border border-rose-200 px-2 py-0.5 font-bold">${escapeHtml(r.leaveLabel || 'غياب')}</span>`}</td>
+                <td class="px-2 py-2.5 text-center tabular-nums font-bold text-emerald-800">${r.status === 'present' ? (r.checkIn || '-') : '-'}</td>
+                <td class="px-2 py-2.5 text-center tabular-nums font-bold text-slate-700">${r.status === 'present' ? (r.checkOut || '-') : '-'}</td>
+                <td class="px-2 py-2.5 text-center tabular-nums font-bold ${m.lateMin > 0 ? 'text-amber-700' : 'text-slate-300'}">${m.lateMin > 0 ? minsToHHMM(m.lateMin) : '-'}</td>
+                <td class="px-2 py-2.5 text-center tabular-nums font-bold ${m.earlyMin > 0 ? 'text-rose-700' : 'text-slate-300'}">${m.earlyMin > 0 ? minsToHHMM(m.earlyMin) : '-'}</td>
+                <td class="px-2 py-2.5 text-center text-purple-700 font-semibold leading-tight">${r.hasPermission ? `${escapeHtml(r.permType || 'استئذان')}${m.permMin ? `<br/><span class="tabular-nums text-[10px]">(${minsToHHMM(m.permMin)})</span>` : ''}` : '-'}</td>
+                <td class="px-2 py-2.5 text-center tabular-nums font-bold text-slate-900">${m.actualWorkMin ? minsToHHMM(m.actualWorkMin) : '-'}</td>
+              </tr>
+            `;
+          }).join('');
+
+          return `
+            <details ${mIdx === 0 && wIdx === 0 ? 'open' : ''} class="group rounded-xl border border-slate-200 bg-white overflow-hidden">
+              <summary class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 bg-slate-50/80 hover:bg-slate-100/80 cursor-pointer list-none transition">
+                <div class="flex items-center gap-2 text-xs font-bold text-slate-800">
+                  <span class="transition-transform group-open:rotate-90 text-huduri-700">◀</span>
+                  <span>${escapeHtml(wObj.title)}</span>
+                  <span class="rounded-full bg-white border border-slate-200 px-2 py-0.5 text-[10px] font-semibold text-slate-500">${wObj.days} أيام</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5 text-[10px] font-bold tabular-nums">
+                  ${wObj.late > 0 ? `<span class="rounded-md bg-amber-50 text-amber-800 border border-amber-200 px-1.5 py-0.5">تأخر: ${minsToHHMM(wObj.late)}</span>` : ''}
+                  ${wObj.early > 0 ? `<span class="rounded-md bg-rose-50 text-rose-800 border border-rose-200 px-1.5 py-0.5">مبكر: ${minsToHHMM(wObj.early)}</span>` : ''}
+                  ${wObj.absent > 0 ? `<span class="rounded-md bg-slate-200 text-slate-800 px-1.5 py-0.5">غياب: ${wObj.absent}</span>` : ''}
+                  <span class="rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 px-1.5 py-0.5">المجموع: ${minsToHHMM(wObj.total)}</span>
+                </div>
+              </summary>
+              <div class="overflow-x-auto border-t border-slate-200">
+                <table class="w-full min-w-[620px] text-right">
+                  <thead class="bg-slate-100/70 text-[10px] text-slate-600 font-bold">
+                    <tr>
+                      <th class="px-3 py-2">اليوم / التاريخ</th>
+                      <th class="px-2 py-2 text-center">الحالة</th>
+                      <th class="px-2 py-2 text-center">حضور</th>
+                      <th class="px-2 py-2 text-center">انصراف</th>
+                      <th class="px-2 py-2 text-center">تأخر</th>
+                      <th class="px-2 py-2 text-center">انصراف مبكر</th>
+                      <th class="px-2 py-2 text-center">استئذان</th>
+                      <th class="px-2 py-2 text-center">صافي العمل</th>
+                    </tr>
+                  </thead>
+                  <tbody>${wRows}</tbody>
+                </table>
+              </div>
+            </details>
+          `;
+        }).join('');
+
         return `
-          <tr class="text-[11px] border-t border-slate-100 hover:bg-slate-50/70">
-            <td class="px-3 py-3 font-semibold text-slate-700 leading-snug">${escapeHtml(h.dayLabel)}</td>
-            <td class="px-2 py-3 text-center">${r.status === 'present' ? '<span class="rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 font-bold">حاضر</span>' : `<span class="rounded-md bg-rose-50 text-rose-700 border border-rose-200 px-2 py-0.5 font-bold">${escapeHtml(r.leaveLabel || 'غياب')}</span>`}</td>
-            <td class="px-2 py-3 text-center tabular-nums font-bold text-emerald-800">${r.status === 'present' ? (r.checkIn || '-') : '-'}</td>
-            <td class="px-2 py-3 text-center tabular-nums font-bold text-slate-700">${r.status === 'present' ? (r.checkOut || '-') : '-'}</td>
-            <td class="px-2 py-3 text-center tabular-nums font-bold ${m.lateMin > 0 ? 'text-amber-700' : 'text-slate-300'}">${m.lateMin > 0 ? minsToHHMM(m.lateMin) : '-'}</td>
-            <td class="px-2 py-3 text-center tabular-nums font-bold ${m.earlyMin > 0 ? 'text-rose-700' : 'text-slate-300'}">${m.earlyMin > 0 ? minsToHHMM(m.earlyMin) : '-'}</td>
-            <td class="px-2 py-3 text-center text-purple-700 font-semibold leading-tight">${r.hasPermission ? `${escapeHtml(r.permType || 'استئذان')}${m.permMin ? `<br/><span class="tabular-nums text-[10px]">(${minsToHHMM(m.permMin)})</span>` : ''}` : '-'}</td>
-            <td class="px-2 py-3 text-center tabular-nums font-bold text-slate-900">${m.actualWorkMin ? minsToHHMM(m.actualWorkMin) : '-'}</td>
-          </tr>
+          <details ${mIdx === 0 ? 'open' : ''} class="group rounded-2xl border border-huduri-200/80 bg-huduri-50/30 overflow-hidden shadow-sm">
+            <summary class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 bg-huduri-50/80 hover:bg-huduri-100/60 cursor-pointer list-none transition">
+              <div class="flex items-center gap-2 text-xs sm:text-sm font-bold text-huduri-900">
+                <span class="transition-transform group-open:rotate-90">◀</span>
+                <span>📅 شهر ${escapeHtml(mObj.title)}</span>
+                <span class="rounded-full bg-white border border-huduri-200 px-2 py-0.5 text-[10px] font-semibold text-huduri-800">${mObj.days} يوم • ${weekKeys.length} أسبوع</span>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5 text-[10px] font-bold tabular-nums">
+                <span class="rounded-md bg-amber-100 text-amber-900 px-2 py-0.5">تأخر: ${minsToHHMM(mObj.late)}</span>
+                <span class="rounded-md bg-rose-100 text-rose-900 px-2 py-0.5">مبكر: ${minsToHHMM(mObj.early)}</span>
+                <span class="rounded-md bg-huduri-700 text-white px-2 py-0.5">إجمالي: ${minsToHHMM(mObj.total)}</span>
+              </div>
+            </summary>
+            <div class="p-3 space-y-2.5">${weeksHtml}</div>
+          </details>
         `;
       }).join('');
 
@@ -1581,25 +1692,12 @@
 
         ${timelineHtml}
 
-        <div class="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-sm">
-          <div class="bg-slate-50 px-4 py-2.5 text-xs font-bold text-slate-700 border-b border-slate-200">السجل اليومي المفصل عبر جميع الأيام المحفوظة</div>
-          <div class="overflow-x-auto">
-            <table class="w-full min-w-[640px] text-right">
-              <thead class="bg-slate-100/80 text-[10px] text-slate-600 font-bold">
-                <tr>
-                  <th class="px-3 py-2.5">اليوم / التاريخ</th>
-                  <th class="px-2 py-2.5 text-center">الحالة</th>
-                  <th class="px-2 py-2.5 text-center">حضور</th>
-                  <th class="px-2 py-2.5 text-center">انصراف</th>
-                  <th class="px-2 py-2.5 text-center">تأخر</th>
-                  <th class="px-2 py-2.5 text-center">انصراف مبكر</th>
-                  <th class="px-2 py-2.5 text-center">استئذان</th>
-                  <th class="px-2 py-2.5 text-center">صافي العمل</th>
-                </tr>
-              </thead>
-              <tbody>${histRows}</tbody>
-            </table>
+        <div class="space-y-3">
+          <div class="flex items-center justify-between px-1">
+            <h3 class="text-xs font-bold text-slate-800">السجل اليومي المفصل (مقسم حسب الشهر والأسبوع)</h3>
+            <span class="text-[10px] text-slate-500">اضغط على أي شهر أو أسبوع للفتح أو الطي</span>
           </div>
+          ${groupedHistoryHtml}
         </div>
       `;
     }
