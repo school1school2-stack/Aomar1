@@ -163,6 +163,9 @@
           <span id="shiftBadgeHeader" class="rounded-xl bg-white/15 px-3 py-1.5 text-[11px] font-bold ring-1 ring-white/20">
             الدوام: <span class="tabular-nums">06:45 - 13:15</span>
           </span>
+          <button onclick="openReportsCenter()" class="inline-flex items-center gap-1.5 rounded-xl bg-indigo-500/90 hover:bg-indigo-400 px-3.5 py-2 text-xs font-bold text-white shadow-sm ring-1 ring-white/15 transition cursor-pointer">
+            📊 التقارير
+          </button>
           <button onclick="openUploadModal('pdf')" class="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 px-3.5 py-2 text-xs font-bold text-slate-900 shadow-sm transition cursor-pointer">
             📄 استيراد PDF
           </button>
@@ -388,6 +391,93 @@
 
       <div class="pb-5 px-6 text-center text-[11px] text-slate-400">
         نظام حضوري لحساب التأخر والانصراف والاستئذان
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================= نافذة مركز التقارير والإحصائيات ========================= -->
+  <div id="reportsModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-3 sm:p-5 no-print">
+    <div class="w-full max-w-6xl max-h-[92vh] flex flex-col rounded-3xl bg-white shadow-2xl overflow-hidden animate-fade-slide">
+      <div class="huduri-header-gradient px-5 py-4 text-white flex items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold">📊 مركز التقارير والإحصائيات</h2>
+          <p class="text-xs text-emerald-100">اختر الفترة الزمنية ونوع التقرير للمعاينة والطباعة والتصدير</p>
+        </div>
+        <button onclick="closeModal('reportsModal')" class="rounded-xl bg-white/15 hover:bg-white/25 p-2 transition cursor-pointer">
+          <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-5 space-y-5 bg-slate-50/60">
+        <!-- اختيار الفترة -->
+        <div class="rounded-2xl bg-white border border-slate-200 p-4 space-y-3 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-bold text-slate-800">1) الفترة الزمنية:</span>
+            <span id="reportPeriodSummary" class="rounded-full bg-huduri-50 border border-huduri-200 px-3 py-0.5 text-[11px] font-bold text-huduri-800">0 يوم مشمول</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="setReportPeriod('all')" data-period="all" class="rep-period-btn rounded-xl bg-huduri-800 text-white px-3.5 py-2 text-xs font-bold shadow-sm transition cursor-pointer">جميع الأيام</button>
+            <button type="button" onclick="setReportPeriod('daily')" data-period="daily" class="rep-period-btn rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 px-3.5 py-2 text-xs font-bold transition cursor-pointer">اليوم الحالي</button>
+            <button type="button" onclick="setReportPeriod('monthly')" data-period="monthly" class="rep-period-btn rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 px-3.5 py-2 text-xs font-bold transition cursor-pointer">شهري</button>
+            <button type="button" onclick="setReportPeriod('sem1')" data-period="sem1" class="rep-period-btn rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 px-3.5 py-2 text-xs font-bold transition cursor-pointer">الفصل الأول</button>
+            <button type="button" onclick="setReportPeriod('sem2')" data-period="sem2" class="rep-period-btn rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 px-3.5 py-2 text-xs font-bold transition cursor-pointer">الفصل الثاني</button>
+            <div id="reportMonthPickerWrap" class="hidden mr-2">
+              <select id="reportMonthSelect" onchange="renderReportPreview()" class="rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-800"></select>
+            </div>
+          </div>
+        </div>
+
+        <!-- اختيار نوع التقرير -->
+        <div class="rounded-2xl bg-white border border-slate-200 p-4 space-y-3 shadow-sm">
+          <span class="block text-xs font-bold text-slate-800">2) نوع التقرير:</span>
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+            <button type="button" onclick="setReportType('summary')" data-rtype="summary" class="rep-type-btn rounded-2xl p-3 text-center border-2 border-huduri-700 bg-huduri-50 text-huduri-900 shadow-sm transition cursor-pointer">
+              <div class="text-lg mb-1">📋</div>
+              <div class="text-xs font-bold">إجمالي المعلمين</div>
+            </button>
+            <button type="button" onclick="setReportType('most_disciplined')" data-rtype="most_disciplined" class="rep-type-btn rounded-2xl p-3 text-center border-2 border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition cursor-pointer">
+              <div class="text-lg mb-1">⭐</div>
+              <div class="text-xs font-bold">الأكثر انضباطاً</div>
+            </button>
+            <button type="button" onclick="setReportType('most_late')" data-rtype="most_late" class="rep-type-btn rounded-2xl p-3 text-center border-2 border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition cursor-pointer">
+              <div class="text-lg mb-1">⏱️</div>
+              <div class="text-xs font-bold">الأكثر تأخراً</div>
+            </button>
+            <button type="button" onclick="setReportType('most_early')" data-rtype="most_early" class="rep-type-btn rounded-2xl p-3 text-center border-2 border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition cursor-pointer">
+              <div class="text-lg mb-1">🚪</div>
+              <div class="text-xs font-bold">انصراف مبكر</div>
+            </button>
+            <button type="button" onclick="setReportType('most_absent')" data-rtype="most_absent" class="rep-type-btn rounded-2xl p-3 text-center border-2 border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition cursor-pointer">
+              <div class="text-lg mb-1">🚫</div>
+              <div class="text-xs font-bold">الأكثر غياباً</div>
+            </button>
+            <button type="button" onclick="setReportType('most_perm')" data-rtype="most_perm" class="rep-type-btn rounded-2xl p-3 text-center border-2 border-slate-200 bg-white hover:bg-slate-50 text-slate-700 transition cursor-pointer">
+              <div class="text-lg mb-1">📝</div>
+              <div class="text-xs font-bold">الأكثر استئذاناً</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- معاينة التقرير -->
+        <div class="rounded-2xl bg-white border border-slate-200 p-4 space-y-3 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+            <div>
+              <h3 id="reportPreviewTitle" class="text-sm font-bold text-huduri-900">تقرير إجمالي المعلمين</h3>
+              <p id="reportPreviewSub" class="text-[11px] text-slate-500 mt-0.5"></p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="copyActiveReportWhatsApp()" class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-3 py-1.5 text-xs font-bold text-emerald-800 cursor-pointer">📋 نسخ للواتساب</button>
+              <button type="button" onclick="exportActiveReportCSV()" class="inline-flex items-center gap-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-200 px-3 py-1.5 text-xs font-bold text-sky-800 cursor-pointer">📊 تصدير Excel</button>
+              <button type="button" onclick="printActiveReport()" class="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 px-3.5 py-1.5 text-xs font-bold text-slate-900 shadow-sm cursor-pointer">🖨️ طباعة التقرير</button>
+            </div>
+          </div>
+          <div id="reportPreviewBody"></div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between border-t border-slate-200 bg-white px-5 py-3">
+        <span class="text-[10px] text-slate-500">اضغط على بطاقة أي معلم داخل التقرير لعرض تفاصيله الكاملة</span>
+        <button onclick="closeModal('reportsModal')" class="rounded-xl border border-slate-300 bg-white hover:bg-slate-100 px-4 py-2 text-xs font-bold text-slate-700 cursor-pointer">إغلاق</button>
       </div>
     </div>
   </div>
