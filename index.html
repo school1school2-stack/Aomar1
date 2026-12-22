@@ -126,6 +126,204 @@
 </head>
 <body class="min-h-screen antialiased flex flex-col">
 
+  <!-- ========================= طبقة السحب والإفلات لملفات PDF ========================= -->
+  <div id="dragOverlay" class="hidden fixed inset-0 z-[90] items-center justify-center bg-huduri-900/80 backdrop-blur-sm p-6 no-print">
+    <div class="w-full max-w-md rounded-3xl border-4 border-dashed border-amber-300 bg-white/10 p-10 text-center text-white">
+      <div class="text-5xl mb-3">📄</div>
+      <h2 class="text-xl font-bold">أفلت ملفات PDF هنا</h2>
+      <p class="mt-1 text-sm text-emerald-100">سيتم تحليل تقارير حضوري تلقائياً</p>
+    </div>
+  </div>
+
+  <!-- ========================= حاوية الطباعة المخفية ========================= -->
+  <div id="printContainer" class="print-only"></div>
+
+  <!-- ========================= لوحة التحكم الرئيسية للمسؤول / المدير ========================= -->
+  <div id="appShell" class="min-h-screen flex flex-col no-print">
+    <!-- الشريط العلوي -->
+    <header class="huduri-header-gradient text-white shadow-md">
+      <div class="mx-auto max-w-7xl px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/15 ring-1 ring-white/25">
+            <svg class="h-6 w-6 text-amber-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 11c0 3.517-1.009 6.799-2.753 9.571m-3.44-2.04l.054-.09A13.916 13.916 0 008 11a4 4 0 118 0c0 1.017-.07 2.019-.203 3m-2.118 6.844A21.88 21.88 0 0015.171 17m3.839 1.132c.645-2.266.99-4.659.99-7.132A8 8 0 008 4.07M3 15.364c.64-1.319 1-2.8 1-4.364 0-1.457.39-2.823 1.07-4" />
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-sm sm:text-base font-bold truncate">نظام حضوري لحساب التأخر والانصراف والاستئذان</h1>
+            <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-emerald-100">
+              <span id="headerSchoolName">ثانوية الأمير عبد المجيد بن عبدالعزيز</span>
+              <span>•</span>
+              <span id="headerDateLabel">الخميس، 8 رجب 1448 هـ</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <span id="shiftBadgeHeader" class="rounded-xl bg-white/15 px-3 py-1.5 text-[11px] font-bold ring-1 ring-white/20">
+            الدوام: <span class="tabular-nums">06:45 - 13:15</span>
+          </span>
+          <button onclick="openUploadModal('pdf')" class="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 px-3.5 py-2 text-xs font-bold text-slate-900 shadow-sm transition cursor-pointer">
+            📄 استيراد PDF
+          </button>
+          <button onclick="openSettingsModal()" class="inline-flex items-center gap-1.5 rounded-xl bg-white/15 hover:bg-white/25 px-3 py-2 text-xs font-bold text-white ring-1 ring-white/20 transition cursor-pointer">
+            ⚙️ الإعدادات
+          </button>
+          <button onclick="logoutAdmin()" class="inline-flex items-center gap-1.5 rounded-xl bg-rose-600/90 hover:bg-rose-500 px-3.5 py-2 text-xs font-bold text-white shadow-sm ring-1 ring-white/15 transition cursor-pointer">
+            🚪 خروج
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- شريط المعلومات والتحكم بالأيام -->
+    <div class="bg-white border-b border-slate-200">
+      <div class="mx-auto max-w-7xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex flex-wrap items-center gap-2">
+          <label for="daySelector" class="font-bold text-slate-600">📅 اليوم:</label>
+          <select id="daySelector" onchange="onSelectDay(this.value)" class="rounded-xl border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-800 focus:border-huduri-600 focus:outline-none"></select>
+          <span id="daysCountBadge" class="rounded-full bg-huduri-50 border border-huduri-200 px-2.5 py-0.5 text-[11px] font-bold text-huduri-800">1 يوم محفوظ</span>
+          <button id="viewSourcePdfBtn" onclick="showOriginalPdfPages()" class="hidden rounded-xl bg-slate-100 hover:bg-slate-200 px-2.5 py-1.5 text-[11px] font-bold text-slate-700 cursor-pointer">👁️ عرض PDF الأصلي</button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="toggleViewMode()" class="rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-3 py-1.5 text-xs font-bold text-indigo-800 transition cursor-pointer">
+            🧮 <span id="viewModeToggleText">المجموع التراكمي لكل الأيام</span>
+          </button>
+          <button onclick="openAddTeacherModal()" class="rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-3 py-1.5 text-xs font-bold text-emerald-800 transition cursor-pointer">
+            ➕ إضافة معلم
+          </button>
+          <button onclick="confirmDeleteCurrentDay()" class="rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 px-3 py-1.5 text-xs font-bold text-rose-700 transition cursor-pointer">
+            🗑️ حذف اليوم
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- المحتوى الرئيسي -->
+    <main class="flex-1 mx-auto w-full max-w-7xl px-4 py-4 space-y-4">
+      <!-- شريط حالة الحساب -->
+      <div class="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-white border border-slate-200 px-4 py-2 text-[11px] text-slate-600 shadow-sm">
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <span>⚙️ الحساب: <strong id="infoShiftMode" class="text-slate-800">-</strong></span>
+          <span>📝 الاستئذان: <strong id="infoPermMode" class="text-slate-800">-</strong></span>
+          <span>⏱️ السماح: <strong id="infoGrace" class="text-slate-800">0 دقيقة</strong></span>
+          <span>⚖️ حد الحسم: <strong id="infoDeduct" class="text-slate-800">7 ساعات</strong></span>
+        </div>
+        <div class="flex items-center gap-3">
+          <span id="lastSavedLabel" class="text-slate-400"></span>
+          <span id="cloudSyncBadge" class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200">محفوظ محلياً</span>
+        </div>
+      </div>
+
+      <!-- بطاقات الإحصائيات (KPIs) -->
+      <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+        <div class="rounded-2xl bg-white border border-slate-200 p-4 shadow-card">
+          <div id="kpiPresentTitle" class="text-[11px] font-bold text-emerald-700">إجمالي المعلمين / الحضور</div>
+          <div class="mt-1 flex items-baseline gap-1.5">
+            <span id="kpiPresentCount" class="text-2xl font-bold text-emerald-800 tabular-nums">0</span>
+            <span id="kpiTotalCount" class="text-xs font-semibold text-slate-400">من 0</span>
+          </div>
+        </div>
+        <div class="rounded-2xl bg-white border border-amber-200/80 p-4 shadow-card">
+          <div id="kpiLateTitle" class="text-[11px] font-bold text-amber-800">مجموع التأخر اليومي</div>
+          <div id="kpiLateTime" class="mt-1 text-2xl font-bold text-amber-900 tabular-nums">00:00</div>
+          <div id="kpiLateSub" class="text-[11px] text-amber-700">0 متأخرين</div>
+        </div>
+        <div class="rounded-2xl bg-white border border-rose-200/80 p-4 shadow-card">
+          <div id="kpiEarlyTitle" class="text-[11px] font-bold text-rose-800">مجموع الانصراف المبكر</div>
+          <div id="kpiEarlyTime" class="mt-1 text-2xl font-bold text-rose-900 tabular-nums">00:00</div>
+          <div id="kpiEarlySub" class="text-[11px] text-rose-700">0 منصرفين</div>
+        </div>
+        <div class="rounded-2xl kpi-hero-gradient text-white p-4 shadow-hero">
+          <div class="flex items-center justify-between gap-1">
+            <span id="kpiGrandTitle" class="text-[11px] font-bold text-emerald-100">المجموع الكلي</span>
+            <span id="kpiPermBadge" class="rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-bold">استئذان: 0</span>
+          </div>
+          <div id="kpiGrandTime" class="mt-1 text-2xl font-bold tabular-nums">00:00</div>
+          <div id="kpiGrandMins" class="text-[11px] text-emerald-100/90">0 دقيقة إجمالاً</div>
+        </div>
+        <div class="rounded-2xl bg-white border border-slate-200 p-4 shadow-card col-span-2 lg:col-span-1">
+          <div id="kpiAbsentTitle" class="text-[11px] font-bold text-slate-700">غائبو اليوم والإجازات</div>
+          <div id="kpiAbsentCount" class="mt-1 text-2xl font-bold text-rose-700 tabular-nums">0</div>
+          <div id="kpiAbsentBreakdown" class="text-[11px] text-slate-500">0 غياب • 0 إجازة</div>
+        </div>
+      </div>
+
+      <!-- تنبيه الوضع التراكمي -->
+      <div id="cumulativeHeaderNotice" class="hidden rounded-2xl bg-indigo-50 border border-indigo-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-indigo-900">
+        <span>🧮 أنت الآن في <strong>وضع المجموع التراكمي</strong> لجميع الأيام المحفوظة (<span id="cumDaysListText" class="font-bold"></span>).</span>
+        <button onclick="toggleViewMode()" class="rounded-lg bg-white border border-indigo-200 px-3 py-1 text-[11px] font-bold text-indigo-800 hover:bg-indigo-100 cursor-pointer">العودة لليومي</button>
+      </div>
+
+      <!-- شريط البحث والفلترة والترتيب -->
+      <div class="rounded-2xl bg-white border border-slate-200 p-3.5 shadow-card space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2.5">
+          <div class="relative flex-1 min-w-[220px]">
+            <input id="searchInput" type="text" oninput="renderTable()" placeholder="ابحث باسم المعلم، رقم الهوية، أو الملاحظات..." class="w-full rounded-xl border border-slate-300 bg-slate-50 pr-9 pl-8 py-2 text-xs font-semibold focus:border-huduri-600 focus:bg-white focus:outline-none" />
+            <svg class="absolute right-3 top-2.5 h-4 w-4 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z"/></svg>
+            <button id="clearSearchBtn" onclick="clearSearch()" class="hidden absolute left-2.5 top-2 text-xs font-bold text-slate-400 hover:text-slate-700 cursor-pointer">✕</button>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="sortSelect" onchange="renderTable()" class="rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700 focus:border-huduri-600 focus:outline-none">
+              <option value="serial">الترتيب الأصلي</option>
+              <option value="name">حسب الاسم (أ-ي)</option>
+              <option value="lateDesc">الأكثر تأخراً</option>
+              <option value="earlyDesc">الأكثر انصرافاً مبكراً</option>
+              <option value="totalDesc">الأعلى مجموعاً (اليوم)</option>
+              <option value="cumDesc">الأعلى تراكمياً (الكل)</option>
+            </select>
+            <button onclick="toggleMobileCards()" class="md:hidden rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700 cursor-pointer">
+              <span id="layoutToggleText">بطاقات</span>
+            </button>
+            <button onclick="exportJSONBackup()" class="rounded-xl border border-slate-300 bg-white hover:bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700 cursor-pointer" title="تصدير نسخة احتياطية">💾 نسخة</button>
+            <label class="rounded-xl border border-slate-300 bg-white hover:bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700 cursor-pointer" title="استعادة نسخة احتياطية">
+              📂 استعادة
+              <input type="file" accept=".json,application/json" class="hidden" onchange="importJSONBackup(event)" />
+            </label>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button onclick="setFilter('all')" data-filter="all" class="filter-pill rounded-xl bg-huduri-800 text-white px-3 py-2 text-xs font-bold shadow-sm transition cursor-pointer">الكل</button>
+            <button onclick="setFilter('present')" data-filter="present" class="filter-pill rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2 text-xs font-bold transition cursor-pointer">الحاضرون</button>
+            <button onclick="setFilter('late')" data-filter="late" class="filter-pill rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2 text-xs font-bold transition cursor-pointer">المتأخرون</button>
+            <button onclick="setFilter('early')" data-filter="early" class="filter-pill rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2 text-xs font-bold transition cursor-pointer">انصراف مبكر</button>
+            <button onclick="setFilter('permission')" data-filter="permission" class="filter-pill rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2 text-xs font-bold transition cursor-pointer">مستأذنون</button>
+            <button onclick="setFilter('absent')" data-filter="absent" class="filter-pill rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2 text-xs font-bold transition cursor-pointer">غياب / إجازة</button>
+            <button onclick="setFilter('disciplined')" data-filter="disciplined" class="filter-pill rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2 text-xs font-bold transition cursor-pointer">منضبطون</button>
+          </div>
+          <span id="visibleCountLabel" class="text-[11px] font-bold text-slate-500">عرض 0 معلم</span>
+        </div>
+      </div>
+
+      <!-- الجدول الرئيسي -->
+      <div id="tableWrapper" class="rounded-2xl bg-white border border-slate-200 shadow-card overflow-x-auto">
+        <table class="w-full min-w-[980px] text-right">
+          <thead id="tableHead"></thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+
+      <!-- بطاقات الجوال -->
+      <div id="mobileCardsContainer" class="hidden space-y-2.5"></div>
+
+      <!-- حالة عدم وجود نتائج -->
+      <div id="emptyState" class="hidden rounded-2xl bg-white border border-slate-200 p-10 text-center shadow-card">
+        <div class="text-4xl mb-2">🔍</div>
+        <p class="text-sm font-bold text-slate-700">لا توجد نتائج مطابقة للبحث أو الفلترة الحالية</p>
+        <button onclick="resetFilters()" class="mt-3 rounded-xl bg-huduri-700 hover:bg-huduri-800 px-4 py-2 text-xs font-bold text-white cursor-pointer">إعادة ضبط الفلاتر</button>
+      </div>
+    </main>
+
+    <!-- التذييل -->
+    <footer class="border-t border-slate-200 bg-white px-4 py-3 text-center text-[10px] text-slate-500">
+      جميع الحقوق محفوظة © ٢٠٢٧ • إعداد المعلم <strong class="text-slate-700">عمر أباالخيل</strong> • مدير المدرسة <strong class="text-slate-700">د/ عبدالله بن ظافر الشهري</strong> • ثانوية الأمير عبد المجيد بن عبدالعزيز
+    </footer>
+  </div>
+
   <!-- ========================= بوابة الدخول الموحدة (معلم / مسؤول) ========================= -->
   <div id="adminLoginOverlay" class="hidden fixed inset-0 z-[100] items-center justify-center bg-gradient-to-br from-huduri-900 via-[#0a5240] to-slate-900 p-4 no-print">
     <div class="w-full max-w-md rounded-3xl bg-white shadow-2xl overflow-hidden animate-fade-slide">
