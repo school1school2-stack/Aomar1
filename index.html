@@ -3104,6 +3104,17 @@
       const pdf = await window.pdfjsLib.getDocument({ data: arrayBuffer }).promise;
       let fullText = '', allRecords = [], schoolName = state.settings.defaultSchool, sourcePageImages = [];
 
+      // بناء قاموس لأسماء المعلمين الصحيحة من الأرشيف المحفوظ باستخدام رقم الهوية
+      const knownNamesById = {};
+      Object.values(state.days || {}).forEach((d) => {
+        (d.records || []).forEach((r) => {
+          const cid = normalizeDigits(r.id || '').replace(/\D/g, '');
+          if (cid && r.name && !r.name.includes('رات') && !r.name.startsWith('معلم (')) {
+            knownNamesById[cid] = r.name;
+          }
+        });
+      });
+
       for (let p = 1; p <= pdf.numPages; p++) {
         onProgress(p / (pdf.numPages + 0.5));
         const page = await pdf.getPage(p);
@@ -3148,8 +3159,8 @@
           const blockItems = items.filter((it) => it.y <= topBound && it.y >= bottomBound);
           const blockText = normalizeArabic(blockItems.map((it) => it.str).join(' '));
           const rowLine = rows[entry.ri];
-          const nameCandidates = rowLine.items.filter((it) => /[\u0600-\u06FF]{2,}/.test(it.str) && !/غياب|اجازة|إجازة|شخصي|طارئ|مهمة|مرضية|اضطرارية/.test(normalizeArabic(it.str)));
-          let name = nameCandidates.map((x) => x.str).join(' ').replace(/\s+/g, ' ').trim() || `معلم (${entry.id})`;
+          const nameCandidates = rowLine.items.filter((it) => /[\u0600-\u06FF]{2,}/.test(it.str) && !/غياب|اجازة|إجازة|شخصي|طارئ|مهمة|مرضية|اضطرارية|مقررات|رات|ثانوية|متوسطة|ابتدائية/.test(normalizeArabic(it.str)));
+          let name = knownNamesById[entry.id] || nameCandidates.map((x) => x.str).join(' ').replace(/\s+/g, ' ').trim() || `معلم (${entry.id})`;
           const isLeave = /اجازة|إجازة|سنوية|مرضية|اضطرارية/.test(blockText);
           const isAbsent = !isLeave && /غياب|غائب/.test(blockText);
           const hasPerm = /شخصي|طارئ|استئذان/.test(blockText);
