@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+د<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
@@ -1766,8 +1766,14 @@
 
       let lateMin = mathLate, earlyMin = mathEarly;
       if (state.settings.calcMode === 'pdf_first' && !rec.manualOverride) {
-        if (typeof rec.pdfLate === 'number') lateMin = rec.pdfLate;
-        if (typeof rec.pdfEarly === 'number') earlyMin = rec.pdfEarly;
+        if (typeof rec.pdfLate === 'number' && (rec.pdfLate > 0 || inMin === null)) lateMin = rec.pdfLate;
+        if (typeof rec.pdfEarly === 'number' && (rec.pdfEarly > 0 || outMin === null)) earlyMin = rec.pdfEarly;
+      }
+      if (earlyMin === 0 && outMin === null && typeof rec.pdfEarly === 'number' && rec.pdfEarly > 0) {
+        earlyMin = rec.pdfEarly;
+      }
+      if (lateMin === 0 && inMin === null && typeof rec.pdfLate === 'number' && rec.pdfLate > 0) {
+        lateMin = rec.pdfLate;
       }
 
       let permMin = 0, permEstimated = false, permDisplayRange = '';
@@ -2040,8 +2046,10 @@
             const permCell = `<span class="inline-block ${r.hasPermission ? 'text-purple-700 font-semibold' : 'text-slate-400'} leading-tight whitespace-nowrap">${permLabel}</span>`;
             const checkInVal = isPresent ? (r.checkIn || '00:00') : '-';
             const checkOutVal = isPresent ? (r.checkOut || '00:00') : '-';
-            const lateVal = isPresent ? minsToHHMM(m.lateMin || 0) : '-';
-            const earlyVal = isPresent ? minsToHHMM(m.earlyMin || 0) : '-';
+            const displayLateMin = (m.lateMin || 0) > 0 ? m.lateMin : (m.rawLateMin || 0);
+            const displayEarlyMin = (m.earlyMin || 0) > 0 ? m.earlyMin : (m.rawEarlyMin || 0);
+            const lateVal = isPresent ? minsToHHMM(displayLateMin) : '-';
+            const earlyVal = isPresent ? minsToHHMM(displayEarlyMin) : '-';
             const workVal = isPresent ? minsToHHMM(m.actualWorkMin || 0) : '-';
             return `
               <tr class="text-[11px] border-t border-slate-100 hover:bg-slate-50/70">
@@ -2049,8 +2057,8 @@
                 <td class="px-2 py-2.5 text-center align-middle whitespace-nowrap">${statusCell}</td>
                 <td class="px-2 py-2.5 text-center align-middle whitespace-nowrap font-bold text-emerald-800"><span class="tabular-nums">${checkInVal}</span></td>
                 <td class="px-2 py-2.5 text-center align-middle whitespace-nowrap font-bold text-slate-700"><span class="tabular-nums">${checkOutVal}</span></td>
-                <td class="px-2 py-2.5 text-center align-middle whitespace-nowrap font-bold ${(m.lateMin || 0) > 0 ? 'text-amber-700' : 'text-slate-400'}"><span class="tabular-nums">${lateVal}</span></td>
-                <td class="px-2 py-2.5 text-center align-middle whitespace-nowrap font-bold ${(m.earlyMin || 0) > 0 ? 'text-rose-700' : 'text-slate-400'}"><span class="tabular-nums">${earlyVal}</span></td>
+                <td class="px-2 py-2.5 text-center align-middle whitespace-nowrap font-bold ${displayLateMin > 0 ? 'text-amber-700' : 'text-slate-400'}"><span class="tabular-nums">${lateVal}</span></td>
+                <td class="px-2 py-2.5 text-center align-middle whitespace-nowrap font-bold ${displayEarlyMin > 0 ? 'text-rose-700' : 'text-slate-400'}"><span class="tabular-nums">${earlyVal}</span></td>
                 <td class="px-2 py-2.5 text-center align-middle whitespace-nowrap">${permCell}</td>
                 <td class="px-2 py-2.5 text-center align-middle whitespace-nowrap font-bold text-slate-900"><span class="tabular-nums">${workVal}</span></td>
               </tr>
