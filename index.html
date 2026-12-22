@@ -16,6 +16,10 @@
   <!-- مكتبة PDF.js لقراءة وتحليل ملفات PDF الصادرة من منصة حضوري بدقة داخل المتصفح -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 
+  <!-- مكتبات Firebase (Cloud Firestore) للمزامنة الفورية مع مشروع aomar1 -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
   <!-- فحص فوري قبل رسم الصفحة لتحديد وضع صفحة المعلم أو قفل لوحة المسؤول -->
   <script>
     (function () {
@@ -1203,66 +1207,90 @@
     const CLOUD_CONFIG_KEY = 'huduri_cloud_sync_config_v1';
     let cloudSaveTimer = null;
 
+    // إعدادات الربط المباشر مع Cloud Firestore (مشروع aomar1)
+    const FIRESTORE_CONFIG = {
+      apiKey: "AIzaSyAV5jD5las1gIbQ-haeVLK0owv8ZhA1SP4",
+      authDomain: "aomar1.firebaseapp.com",
+      projectId: "aomar1",
+      storageBucket: "aomar1.firebasestorage.app",
+      messagingSenderId: "668977715136",
+      appId: "1:668977715136:web:f98a95adb6d6b175375a25",
+      measurementId: "G-ZT8MXQ3MZC"
+    };
+    let firestoreDocRef = null;
+    try {
+      if (window.firebase) {
+        if (!firebase.apps.length) firebase.initializeApp(FIRESTORE_CONFIG);
+        const fsDb = firebase.firestore();
+        firestoreDocRef = fsDb.collection('huduri_data').doc('main_state');
+      }
+    } catch (err) {
+      console.warn('Firestore init error:', err);
+    }
+
     function getCloudConfig() {
       try {
         const raw = localStorage.getItem(CLOUD_CONFIG_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
-          return { url: (parsed.url || '').trim(), autoSync: !!parsed.autoSync };
+          return { url: (parsed.url || '').trim(), autoSync: parsed.autoSync !== false };
         }
       } catch (_) {}
-      return { url: '', autoSync: false };
+      return { url: '', autoSync: true };
     }
 
     function openCloudSyncModal() {
       const cfg = getCloudConfig();
       const urlEl = document.getElementById('cloudEndpointInput');
       const autoEl = document.getElementById('cloudAutoSyncCheck');
-      if (urlEl) urlEl.value = cfg.url;
+      if (urlEl) urlEl.value = cfg.url || 'Cloud Firestore (aomar1) — متصل تلقائياً';
       if (autoEl) autoEl.checked = cfg.autoSync;
       openModal('cloudSyncModal');
     }
 
     function saveCloudSyncSettings() {
-      const url = (document.getElementById('cloudEndpointInput')?.value || '').trim();
+      const rawUrl = (document.getElementById('cloudEndpointInput')?.value || '').trim();
+      const url = rawUrl.startsWith('http') ? rawUrl : '';
       const autoSync = !!document.getElementById('cloudAutoSyncCheck')?.checked;
       localStorage.setItem(CLOUD_CONFIG_KEY, JSON.stringify({ url, autoSync }));
-      if (url) {
-        updateCloudBadge('synced', 'مرتبط بالسحابة');
-        showToast('تم حفظ إعدادات الربط السحابي.', 'success');
-      } else {
-        updateCloudBadge('local', 'محفوظ محلياً');
-        showToast('تم إيقاف الربط السحابي.', 'info');
-      }
+      updateCloudBadge('synced', 'متصل بـ Firestore (aomar1)');
+      showToast('تم حفظ إعدادات الربط السحابي (Firestore).', 'success');
       closeModal('cloudSyncModal');
     }
 
     function disconnectCloudSync() {
       localStorage.removeItem(CLOUD_CONFIG_KEY);
-      const urlEl = document.getElementById('cloudEndpointInput');
-      const autoEl = document.getElementById('cloudAutoSyncCheck');
-      if (urlEl) urlEl.value = '';
-      if (autoEl) autoEl.checked = false;
       updateCloudBadge('local', 'محفوظ محلياً');
-      showToast('تم إلغاء الربط السحابي.', 'info');
+      showToast('تم إيقاف الرابط المخصص.', 'info');
     }
 
     window.scheduleHuduriCloudSave = function () {
       const cfg = getCloudConfig();
-      if (!cfg.url || !cfg.autoSync) return;
+      if (!cfg.autoSync) return;
+      if (!firestoreDocRef && !cfg.url) return;
       clearTimeout(cloudSaveTimer);
       updateCloudBadge('saving', 'جارٍ الحفظ السحابي...');
-      cloudSaveTimer = setTimeout(() => { pushStateToCloud(false); }, 1500);
+      cloudSaveTimer = setTimeout(() => { pushStateToCloud(false); }, 1200);
     };
 
     async function pushStateToCloud(showMessage = false) {
-      const cfg = getCloudConfig();
-      if (!cfg.url) {
-        if (showMessage) showToast('يرجى إدخال رابط قاعدة البيانات السحابية أولاً.', 'warning');
-        return;
-      }
       updateCloudBadge('saving', 'جارٍ الرفع للسحابة...');
       try {
+        if (firestoreDocRef) {
+          const cleanPayload = JSON.parse(JSON.stringify(state));
+          await firestoreDocRef.set({
+            ...cleanPayload,
+            _updatedAt: Date.now()
+          });
+          updateCloudBadge('synced', 'متزامن مع Firestore');
+          if (showMessage) showToast('تم رفع البيانات إلى سحابة aomar1 بنجاح!', 'success');
+          return;
+        }
+        const cfg = getCloudConfig();
+        if (!cfg.url) {
+          if (showMessage) showToast('تعذر الاتصال بـ Firestore.', 'warning');
+          return;
+        }
         const res = await fetch(cfg.url, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
@@ -1273,23 +1301,28 @@
         if (showMessage) showToast('تم رفع البيانات إلى السحابة بنجاح!', 'success');
       } catch (err) {
         updateCloudBadge('error', 'خطأ في المزامنة');
-        if (showMessage) showToast('تعذر الرفع إلى السحابة، تأكد من الرابط والصلاحيات.', 'error');
+        if (showMessage) showToast('تعذر الرفع إلى السحابة، تأكد من الاتصال والصلاحيات.', 'error');
       }
     }
 
     async function pullStateFromCloud(showMessage = false) {
-      const cfg = getCloudConfig();
-      if (!cfg.url) {
-        if (showMessage) showToast('يرجى إدخال رابط قاعدة البيانات السحابية أولاً.', 'warning');
-        return;
-      }
       updateCloudBadge('saving', 'جارٍ السحب من السحابة...');
       try {
-        const res = await fetch(cfg.url, { cache: 'no-store' });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        const remote = await res.json();
+        let remote = null;
+        if (firestoreDocRef) {
+          const snap = await firestoreDocRef.get();
+          if (snap.exists) remote = snap.data();
+        } else {
+          const cfg = getCloudConfig();
+          if (!cfg.url) return;
+          const res = await fetch(cfg.url, { cache: 'no-store' });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          remote = await res.json();
+        }
         if (!remote || !remote.days || typeof remote.days !== 'object') {
-          throw new Error('بيانات غير صالحة');
+          if (showMessage) showToast('لا توجد بيانات مرفوعة بعد في السحابة.', 'info');
+          updateCloudBadge('synced', 'متصل بـ Firestore');
+          return;
         }
         isApplyingRemoteState = true;
         state = {
@@ -1301,13 +1334,42 @@
         saveState();
         isApplyingRemoteState = false;
         renderAll();
-        updateCloudBadge('synced', 'متزامن سحابياً');
-        if (showMessage) showToast('تم سحب وتحديث البيانات من السحابة بنجاح!', 'success');
+        updateCloudBadge('synced', 'متزامن مع Firestore');
+        if (showMessage) showToast('تم سحب وتحديث البيانات من سحابة aomar1 بنجاح!', 'success');
       } catch (err) {
         isApplyingRemoteState = false;
         updateCloudBadge('error', 'خطأ في المزامنة');
-        if (showMessage) showToast('تعذر السحب من السحابة، تأكد من وجود بيانات صالحة.', 'error');
+        if (showMessage) showToast('تعذر السحب من السحابة.', 'error');
       }
+    }
+
+    function startFirestoreRealtimeListener() {
+      if (!firestoreDocRef) return;
+      firestoreDocRef.onSnapshot(
+        (snap) => {
+          if (!snap.exists) {
+            updateCloudBadge('synced', 'متصل بـ Firestore');
+            return;
+          }
+          const remote = snap.data();
+          if (!remote || !remote.days || typeof remote.days !== 'object') return;
+          isApplyingRemoteState = true;
+          state = {
+            ...state,
+            ...remote,
+            settings: { ...state.settings, ...(remote.settings || {}) },
+            hiddenTeacherKeys: Array.isArray(remote.hiddenTeacherKeys) ? remote.hiddenTeacherKeys : [],
+          };
+          saveState();
+          isApplyingRemoteState = false;
+          renderAll();
+          updateCloudBadge('synced', 'متزامن مع Firestore');
+        },
+        (err) => {
+          console.warn('Firestore snapshot error:', err);
+          updateCloudBadge('error', 'تعذر المزامنة الفورية');
+        }
+      );
     }
 
     function updateCloudBadge(status, text) {
@@ -3213,8 +3275,13 @@
 
     // تحميل الحالة وبدء التطبيق
     loadState();
-    const _initCloudCfg = getCloudConfig();
-    if (_initCloudCfg.url) updateCloudBadge('synced', 'مرتبط بالسحابة');
+    if (firestoreDocRef) {
+      updateCloudBadge('synced', 'متصل بـ Firestore');
+      startFirestoreRealtimeListener();
+    } else {
+      const _initCloudCfg = getCloudConfig();
+      if (_initCloudCfg.url) updateCloudBadge('synced', 'مرتبط بالسحابة');
+    }
     renderAll();
   </script>
 </body>
