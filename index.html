@@ -16,16 +16,6 @@
   <!-- مكتبة PDF.js لقراءة وتحليل ملفات PDF الصادرة من منصة حضوري بدقة داخل المتصفح -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 
-  <!-- فحص فوري قبل رسم الصفحة لمنع ظهور لوحة التحكم الرئيسية للمعلم عند فتح رابط صفحته -->
-  <script>
-    (function () {
-      const params = new URLSearchParams(window.location.search);
-      if (params.get('view') === 'teacher' && params.get('id')) {
-        document.documentElement.classList.add('teacher-public-mode');
-      }
-    })();
-  </script>
-
   <script>
     // إعدادات Tailwind المخصصة لهوية نظام حضوري
     tailwind.config = {
@@ -109,53 +99,34 @@
     #tableBody > tr:nth-child(even) > td { background-color: #f4f5f6; }
     #tableBody > tr:hover > td { background-color: #edf4f1 !important; }
 
-    /* إخفاء فوري للواجهة الرئيسية وإظهار صفحة المعلم مباشرة عند فتح رابط المشاركة */
-    html.teacher-public-mode #appShell { display: none !important; }
-    html.teacher-public-mode #dragOverlay { display: none !important; }
-    html.teacher-public-mode #teacherPublicView { display: flex !important; }
+    .timeline-track {
+      position: relative;
+      height: 22px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      overflow: hidden;
+    }
   </style>
+
+  <script>
+    (function () {
+      var p = new URLSearchParams(location.search);
+      if (p.get('view') === 'teacher') document.documentElement.classList.add('teacher-share-mode');
+    })();
+  </script>
+  <style>
+    html.teacher-share-mode #appShell { display: none !important; }
+    html.teacher-share-mode #sharedTeacherPage { display: block !important; }
+  </style>
+
 </head>
 <body class="min-h-screen antialiased flex flex-col">
 
-  <!-- ========================= صفحة عرض المعلم المستقلة (عند فتح ?view=teacher&id=...) ========================= -->
-  <div id="teacherPublicView" class="hidden min-h-screen flex-col bg-[#f3f6f8] no-print">
-    <header class="huduri-header-gradient text-white shadow-lg">
-      <div class="mx-auto max-w-4xl px-4 py-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div class="flex items-center gap-3">
-          <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/15 ring-1 ring-white/25">
-            <svg class="h-6 w-6 text-emerald-100" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-            </svg>
-          </div>
-          <div>
-            <h1 id="pubTeacherName" class="text-lg sm:text-xl font-bold">جارٍ تحميل بيانات المعلم...</h1>
-            <p id="pubTeacherMeta" class="text-xs text-emerald-100/90 mt-0.5"></p>
-          </div>
-        </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <button id="pubCopyLinkBtn" class="inline-flex items-center gap-1.5 rounded-xl bg-white/15 hover:bg-white/25 px-3.5 py-2 text-xs font-bold text-white ring-1 ring-white/20 transition cursor-pointer">
-            🔗 نسخ الرابط
-          </button>
-          <button id="pubPrintBtn" class="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 px-3.5 py-2 text-xs font-bold text-slate-900 shadow-sm transition cursor-pointer">
-            🖨️ طباعة الإفادة
-          </button>
-        </div>
-      </div>
-    </header>
-
-    <main id="pubTeacherContent" class="mx-auto w-full max-w-4xl px-4 py-6 space-y-5 flex-1"></main>
-
-    <footer class="mt-8 bg-white border-t border-slate-200 py-5 px-4 text-center text-xs text-slate-600">
-      <div class="mx-auto max-w-4xl space-y-1.5">
-        <p class="font-bold text-huduri-900">جميع الحقوق محفوظة © ٢٠٢٧ — ثانوية الأمير عبد المجيد بن عبدالعزيز</p>
-        <p class="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-slate-600">
-          <span>إعداد المعلم: <strong class="text-slate-800">عمر أباالخيل</strong></span>
-          <span class="text-slate-300">|</span>
-          <span>مدير المدرسة: <strong class="text-slate-800">د/ عبدالله بن ظافر الشهري</strong></span>
-        </p>
-      </div>
-    </footer>
+  <div id="sharedTeacherPage" class="hidden" aria-live="polite">
+    <div class="shared-wrap"><div class="shared-card">جارٍ تحميل بيانات المعلم من السحابة...</div></div>
   </div>
+
+
 
   <!-- ========================= طبقة السحب والإفلات لرفع ملف PDF ========================= -->
   <div id="dragOverlay" class="fixed inset-0 z-50 hidden items-center justify-center bg-huduri-900/80 backdrop-blur-sm p-6 no-print">
@@ -867,7 +838,6 @@
       </div>
       <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-white px-5 py-3">
         <div class="flex flex-wrap items-center gap-2">
-          <button id="detailLinkBtn" class="rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white cursor-pointer">🔗 نسخ رابط صفحة المعلم</button>
           <button id="detailCopyBtn" class="rounded-xl bg-sky-600 hover:bg-sky-700 px-3.5 py-2 text-xs font-bold text-white cursor-pointer">📋 نسخ البطاقة (واتساب)</button>
           <button id="detailPrintBtn" class="rounded-xl bg-violet-600 hover:bg-violet-700 px-3.5 py-2 text-xs font-bold text-white cursor-pointer">🖨️ طباعة إفادة / مساءلة</button>
         </div>
@@ -1031,7 +1001,6 @@
 
     const STORAGE_KEY = 'huduri_attendance_pro_v1';
     const MAIN_SCHOOL_DEFAULT = 'ثانوية الأمير عبد المجيد بن عبدالعزيز';
-    const SHARE_BASE_URL = 'https://school1school2-stack.github.io/Aomar1/';
     const OFFICIAL_FOOTER_TEXT = 'جميع الحقوق محفوظة © ٢٠٢٧ | إعداد المعلم: عمر أباالخيل | مدير المدرسة: د/ عبدالله بن ظافر الشهري | ثانوية الأمير عبد المجيد بن عبدالعزيز';
     const OFFICIAL_FOOTER_HTML = `
       <div style="margin-top:18px; padding-top:10px; border-top:1.5px solid #0a5c47; text-align:center; font-size:10px; color:#334155; line-height:1.7;">
@@ -1039,22 +1008,6 @@
         <div>إعداد المعلم: <strong>عمر أباالخيل</strong> &nbsp;&nbsp;|&nbsp;&nbsp; مدير المدرسة: <strong>د/ عبدالله بن ظافر الشهري</strong></div>
       </div>
     `;
-
-    // قراءة معاملات الرابط لاكتشاف وضع مشاركة المعلم المستقل (?view=teacher&id=...)
-    const urlParams = new URLSearchParams(window.location.search);
-    const isTeacherPublicMode = urlParams.get('view') === 'teacher' && !!urlParams.get('id');
-    const publicTeacherId = normalizeDigits(urlParams.get('id') || '').replace(/\D/g, '');
-
-    function buildTeacherShareUrl(teacherId) {
-      const cleanId = normalizeDigits(teacherId || '').replace(/\D/g, '');
-      if (!cleanId) return SHARE_BASE_URL;
-      return `${SHARE_BASE_URL}?view=teacher&id=${encodeURIComponent(cleanId)}`;
-    }
-
-    function copyTeacherShareLink(teacherId, teacherName = '') {
-      const url = buildTeacherShareUrl(teacherId);
-      copyText(url, teacherName ? `تم نسخ رابط صفحة «${teacherName}»!` : 'تم نسخ رابط صفحة المعلم!');
-    }
 
     function buildDefaultThursdaySample() {
       const S = MAIN_SCHOOL_DEFAULT;
@@ -1397,162 +1350,6 @@
       return map;
     }
 
-    // عرض صفحة المعلم المستقلة للمشاركة عبر الرابط ?view=teacher&id=XXXX
-    function renderPublicTeacherPage(teacherId) {
-      const appShell = document.getElementById('appShell');
-      const pubView = document.getElementById('teacherPublicView');
-      if (appShell) appShell.classList.add('hidden');
-      if (pubView) {
-        pubView.classList.remove('hidden');
-        pubView.classList.add('flex');
-      }
-
-      const cleanTargetId = normalizeDigits(teacherId || '').replace(/\D/g, '');
-      const cumMap = buildCumulativeMap();
-      // بحث مرن عن المعلم حتى لو كان مخفياً من الجدول الرئيسي أو مختلفاً في التنسيق
-      let entry = cumMap[`id_${cleanTargetId}`] || Object.values(cumMap).find((item) => normalizeDigits(item.id || '').replace(/\D/g, '') === cleanTargetId);
-
-      // إذا لم يوجد في الخريطة (بسبب الحجب مثلاً) نبحث مباشرة في جميع الأيام المحفوظة
-      if (!entry && cleanTargetId) {
-        const allDays = Object.keys(state.days || {}).sort();
-        const fallbackEntry = { key: `id_${cleanTargetId}`, serial: 0, name: '', id: cleanTargetId, daysTotal: 0, presentDays: 0, absentDays: 0, leaveDays: 0, lateDays: 0, earlyDays: 0, permDays: 0, totalLateMin: 0, totalEarlyMin: 0, totalPermMin: 0, totalEffectiveMin: 0, totalActualWorkMin: 0, history: [] };
-        for (const dk of allDays) {
-          const dayObj = state.days[dk];
-          if (!dayObj || !Array.isArray(dayObj.records)) continue;
-          const rec = dayObj.records.find((r) => normalizeDigits(r.id || '').replace(/\D/g, '') === cleanTargetId);
-          if (!rec) continue;
-          const m = computeRecordMetrics(rec, dayObj);
-          fallbackEntry.name = fallbackEntry.name || rec.name;
-          fallbackEntry.serial = fallbackEntry.serial || rec.serial;
-          fallbackEntry.daysTotal += 1;
-          if (rec.status === 'present') {
-            fallbackEntry.presentDays += 1;
-            if (m.lateMin > 0) { fallbackEntry.lateDays += 1; fallbackEntry.totalLateMin += m.lateMin; }
-            if (m.earlyMin > 0) { fallbackEntry.earlyDays += 1; fallbackEntry.totalEarlyMin += m.earlyMin; }
-            if (rec.hasPermission) { fallbackEntry.permDays += 1; fallbackEntry.totalPermMin += m.permMin; }
-            fallbackEntry.totalEffectiveMin += m.effectiveTotalMin;
-            fallbackEntry.totalActualWorkMin += m.actualWorkMin;
-          } else if (rec.status === 'absent') {
-            fallbackEntry.absentDays += 1;
-          } else {
-            fallbackEntry.leaveDays += 1;
-          }
-          fallbackEntry.history.push({ dayKey: dk, dayLabel: dayObj.label, rec, metrics: m });
-        }
-        if (fallbackEntry.daysTotal > 0) entry = fallbackEntry;
-      }
-
-      const nameEl = document.getElementById('pubTeacherName');
-      const metaEl = document.getElementById('pubTeacherMeta');
-      const contentEl = document.getElementById('pubTeacherContent');
-      const copyBtn = document.getElementById('pubCopyLinkBtn');
-      const printBtn = document.getElementById('pubPrintBtn');
-
-      if (copyBtn) {
-        copyBtn.onclick = () => copyTeacherShareLink(cleanTargetId, entry?.name || '');
-      }
-
-      if (!entry) {
-        nameEl.textContent = 'لم يتم العثور على المعلم';
-        metaEl.textContent = `رقم الهوية: ${cleanTargetId || '-'}`;
-        contentEl.innerHTML = `
-          <div class="rounded-3xl bg-white border border-slate-200 p-10 text-center shadow-sm space-y-3">
-            <div class="text-4xl">🔍</div>
-            <h2 class="text-base font-bold text-slate-800">لا توجد بيانات مسجلة لرقم الهوية (${escapeHtml(cleanTargetId || '-')})</h2>
-            <p class="text-xs text-slate-500 max-w-md mx-auto">البيانات تُحفظ محلياً في المتصفح (localStorage)، لذا عند فتح الرابط من جهاز آخر أو قبل حفظ السجل في الأرشيف لن تظهر إلا بعد المزامنة السحابية أو استيراد ملف البيانات.</p>
-            <a href="${escapeHtml(window.location.pathname)}" class="inline-flex items-center gap-1.5 rounded-xl bg-huduri-700 hover:bg-huduri-800 px-4 py-2 text-xs font-bold text-white transition">العودة للنظام الرئيسي</a>
-          </div>
-        `;
-        return;
-      }
-
-      document.title = `تقرير المعلم: ${entry.name} — نظام حضوري`;
-      nameEl.textContent = entry.name;
-      metaEl.textContent = `${state.settings.defaultSchool} • رقم الهوية: ${entry.id || teacherId} • إجمالي الأيام المسجلة: ${entry.daysTotal}`;
-
-      const threshold = Math.max(60, state.settings.deductThresholdMins || 420);
-      const pct = Math.min(100, Math.round((entry.totalEffectiveMin / threshold) * 100));
-      const deductDays = Math.floor(entry.totalEffectiveMin / threshold);
-      const barColor = pct >= 100 ? 'bg-rose-600' : (pct >= 65 ? 'bg-amber-500' : 'bg-huduri-600');
-
-      const histRows = entry.history.map((h) => {
-        const r = h.rec, m = h.metrics;
-        const dayPct = Math.min(100, Math.round((m.effectiveTotalMin / threshold) * 100));
-        const dayBarColor = dayPct >= 100 ? 'bg-rose-600' : (dayPct >= 65 ? 'bg-amber-500' : 'bg-huduri-600');
-        return `
-          <tr class="text-[11px] border-t border-slate-100">
-            <td class="px-3 py-3 font-semibold text-slate-700">${escapeHtml(h.dayLabel)}</td>
-            <td class="px-2 py-3 text-center">${r.status === 'present' ? '<span class="rounded bg-emerald-50 text-emerald-700 px-2 py-0.5 font-bold">حاضر</span>' : `<span class="rounded bg-rose-50 text-rose-700 px-2 py-0.5 font-bold">${escapeHtml(r.leaveLabel || 'غياب')}</span>`}</td>
-            <td class="px-2 py-3">
-              ${r.status === 'present' ? `
-                <div class="rounded-xl bg-white border border-slate-200/90 p-2">
-                  <div class="grid grid-cols-5 divide-x divide-x-reverse divide-slate-100 text-center text-[10px]">
-                    <div class="px-1"><span class="block text-[9px] text-emerald-700 font-semibold">حضور</span><span class="tabular-nums font-bold">${r.checkIn || '-'}</span></div>
-                    <div class="px-1"><span class="block text-[9px] text-slate-600 font-semibold">انصراف</span><span class="tabular-nums font-bold">${r.checkOut || '-'}</span></div>
-                    <div class="px-1"><span class="block text-[9px] text-amber-700 font-semibold">تأخر</span><span class="tabular-nums font-bold">${m.lateMin ? minsToHHMM(m.lateMin) : '-'}</span></div>
-                    <div class="px-1"><span class="block text-[9px] text-rose-700 font-semibold">مبكر</span><span class="tabular-nums font-bold">${m.earlyMin ? minsToHHMM(m.earlyMin) : '-'}</span></div>
-                    <div class="px-1"><span class="block text-[9px] text-purple-700 font-semibold">استئذان</span><span class="tabular-nums font-bold">${r.hasPermission ? (m.permMin ? minsToHHMM(m.permMin) : '✓') : '-'}</span></div>
-                  </div>
-                  <div class="mt-1.5 flex items-center gap-1.5 px-0.5">
-                    <div class="h-1.5 flex-1 rounded-full bg-slate-100 overflow-hidden"><div class="h-full ${dayBarColor}" style="width:${dayPct}%"></div></div>
-                    <span class="text-[9px] font-bold tabular-nums">${dayPct}%</span>
-                  </div>
-                </div>
-              ` : '<div class="text-center text-slate-300">-</div>'}
-            </td>
-            <td class="px-2 py-3 text-center tabular-nums font-bold">${m.actualWorkMin ? minsToHHMM(m.actualWorkMin) : '-'}</td>
-          </tr>
-        `;
-      }).join('');
-
-      contentEl.innerHTML = `
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div class="rounded-2xl bg-amber-50 border border-amber-200 p-4 text-center shadow-sm"><span class="block text-xs font-semibold text-amber-700">إجمالي التأخر</span><strong class="text-2xl font-bold text-amber-800 tabular-nums mt-1">${minsToHHMM(entry.totalLateMin)}</strong></div>
-          <div class="rounded-2xl bg-rose-50 border border-rose-200 p-4 text-center shadow-sm"><span class="block text-xs font-semibold text-rose-700">الانصراف المبكر</span><strong class="text-2xl font-bold text-rose-800 tabular-nums mt-1">${minsToHHMM(entry.totalEarlyMin)}</strong></div>
-          <div class="rounded-2xl bg-purple-50 border border-purple-200 p-4 text-center shadow-sm"><span class="block text-xs font-semibold text-purple-700">الاستئذانات</span><strong class="text-2xl font-bold text-purple-800 tabular-nums mt-1">${minsToHHMM(entry.totalPermMin)}</strong></div>
-          <div class="rounded-2xl kpi-hero-gradient text-white p-4 text-center shadow-hero"><span class="block text-xs font-semibold text-emerald-100">المجموع التراكمي</span><strong class="text-2xl font-bold tabular-nums mt-1">${minsToHHMM(entry.totalEffectiveMin)}</strong></div>
-        </div>
-
-        <div class="rounded-2xl border border-slate-200 p-4 bg-white shadow-sm">
-          <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-bold mb-2">
-            <span>مؤشر الحسم التراكمي (${minsToHHMM(threshold)})</span>
-            <span class="tabular-nums">${pct}%</span>
-          </div>
-          <div class="h-3.5 w-full rounded-full bg-slate-100 overflow-hidden"><div class="h-full ${barColor}" style="width:${pct}%"></div></div>
-          <div class="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-            <span class="${deductDays > 0 ? 'text-rose-700 font-bold' : 'text-slate-500'}">${deductDays > 0 ? `⚠️ بلغ المعلم ${deductDays} يوم حسم.` : `المتبقي لبلوغ يوم حسم واحد: ${minsToHHMM(threshold - entry.totalEffectiveMin)}.`}</span>
-            <span class="text-slate-600 font-semibold">الحضور: <strong class="text-emerald-700">${entry.presentDays}</strong> • الغياب: <strong class="text-rose-700">${entry.absentDays}</strong> • الإجازات: <strong class="text-sky-700">${entry.leaveDays}</strong></span>
-          </div>
-        </div>
-
-        <div class="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-sm">
-          <div class="bg-slate-50 px-4 py-3 text-xs font-bold text-slate-700 border-b border-slate-200">السجل اليومي المفصل</div>
-          <div class="overflow-x-auto">
-            <table class="w-full min-w-[640px] text-right">
-              <thead class="bg-slate-100/70 text-[10px]">
-                <tr>
-                  <th class="px-3 py-2.5">اليوم</th>
-                  <th class="px-2 py-2.5 text-center">الحالة</th>
-                  <th class="px-2 py-2.5 text-center">التفاصيل</th>
-                  <th class="px-2 py-2.5 text-center">صافي العمل</th>
-                </tr>
-              </thead>
-              <tbody>${histRows}</tbody>
-            </table>
-          </div>
-        </div>
-      `;
-
-      if (printBtn) {
-        printBtn.onclick = () => {
-          const box = document.getElementById('printContainer');
-          const rows = entry.history.map((h) => `<tr><td>${escapeHtml(h.dayLabel)}</td><td style="text-align:center">${h.rec.status === 'present' ? 'حاضر' : escapeHtml(h.rec.leaveLabel || 'غياب')}</td><td style="text-align:center;direction:ltr">${h.rec.checkIn || '-'}</td><td style="text-align:center;direction:ltr">${h.rec.checkOut || '-'}</td><td style="text-align:center;direction:ltr">${h.metrics.lateMin ? minsToHHMM(h.metrics.lateMin) : '-'}</td><td style="text-align:center;direction:ltr">${h.metrics.earlyMin ? minsToHHMM(h.metrics.earlyMin) : '-'}</td><td style="text-align:center">${h.rec.hasPermission ? escapeHtml(h.rec.permType) : '-'}</td></tr>`).join('');
-          box.innerHTML = `<div style="direction:rtl; font-family:'IBM Plex Sans Arabic',Tahoma,sans-serif; padding:12px;"><h2 style="text-align:center; color:#084737; margin-bottom:4px;">إفادة حضور وتأخر وانصراف معلم</h2><p style="text-align:center; font-size:11px; margin-bottom:16px;">${escapeHtml(state.settings.defaultSchool)}</p><p style="font-size:12px;"><strong>اسم المعلم:</strong> ${escapeHtml(entry.name)} &nbsp;&nbsp;|&nbsp;&nbsp; <strong>رقم الهوية:</strong> ${escapeHtml(entry.id || '-')}</p><table style="margin-top:10px;"><thead><tr><th>اليوم</th><th>الحالة</th><th>حضور</th><th>انصراف</th><th>تأخر</th><th>انصراف مبكر</th><th>استئذان</th></tr></thead><tbody>${rows}</tbody></table><div style="margin-top:14px; font-size:12px; font-weight:bold;">إجمالي التأخر: ${minsToHHMM(entry.totalLateMin)} | إجمالي الانصراف المبكر: ${minsToHHMM(entry.totalEarlyMin)} | المجموع الكلي: ${minsToHHMM(entry.totalEffectiveMin)}</div>${OFFICIAL_FOOTER_HTML}</div>`;
-          window.print();
-        };
-      }
-    }
-
     // =========================================================================
     // مركز التقارير الشامل
     // =========================================================================
@@ -1803,10 +1600,6 @@
     // دوال العرض الرئيسية للجدول والمؤشرات
     // =========================================================================
     function renderAll() {
-      if (isTeacherPublicMode) {
-        renderPublicTeacherPage(publicTeacherId);
-        return;
-      }
       renderHeaderAndArchive();
       renderKPIs();
       renderFilterPills();
@@ -1961,7 +1754,7 @@
           <th class="px-3 py-3 text-center bg-amber-50/60 text-slate-800 min-w-[205px]">تأخر / انصراف مبكر / استئذان</th>
           <th class="px-3 py-3 text-center bg-slate-100/90 text-slate-800 min-w-[100px]">= مجموع اليوم</th>
           <th class="px-3 py-3 text-center bg-indigo-50/60 text-indigo-900 min-w-[185px]">مجموع الحالات (لكل الأيام)</th>
-          <th class="px-3 py-3 text-center min-w-[155px]">إجراءات</th>
+          <th class="px-3 py-3 text-center min-w-[130px]">إجراءات</th>
         </tr>
       `;
 
@@ -2107,17 +1900,10 @@
             </td>
             <td class="px-2 py-3 text-center">
               <div class="inline-flex items-center justify-center gap-1">
-                <button onclick="openDetailModal('${escapeHtml(rec.rowId)}')" class="rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 p-1.5 transition cursor-pointer" title="بطاقة التفاصيل">
+                <button onclick="openDetailModal('${escapeHtml(rec.rowId)}')" class="rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 p-1.5 transition cursor-pointer" title="بطاقة التفاصيل والخط الزمني">
                   <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                 </button>
-                ${rec.id ? `
-                <button onclick="copyTeacherShareLink('${escapeHtml(rec.id)}', '${escapeHtml(rec.name)}')" class="rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-700 p-1.5 transition cursor-pointer" title="نسخ رابط صفحة المعلم">
-                  <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
-                </button>
-                ` : ''}
-                <button onclick="quickShareTeacher('${escapeHtml(rec.rowId)}')" class="rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 p-1.5 transition cursor-pointer" title="مشاركة / نسخ بطاقة المعلم (واتساب)">
-                  <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>
-                </button>
+                <button onclick="shareTeacherPage('${escapeHtml(rec.rowId)}')" class="rounded-lg bg-violet-50 hover:bg-violet-100 text-violet-700 px-2 py-1.5 text-[10px] font-bold transition cursor-pointer" title="نسخ رابط صفحة المعلم">رابط</button>
                 <button onclick="openEditModal('${escapeHtml(rec.rowId)}')" class="rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 p-1.5 transition cursor-pointer" title="تعديل البصمة أو الاستئذان">
                   <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
                 </button>
@@ -2153,9 +1939,7 @@
           <div class="flex items-center justify-between border-t border-slate-100 pt-2">
             <span class="text-[11px] text-slate-500">التراكمي: <strong class="tabular-nums text-slate-800">${minsToHHMM(cum.totalEffectiveMin)}</strong></span>
             <div class="flex gap-1.5">
-              ${rec.id ? `<button onclick="copyTeacherShareLink('${escapeHtml(rec.id)}', '${escapeHtml(rec.name)}')" class="rounded-lg bg-teal-50 px-2.5 py-1 text-[11px] font-bold text-teal-700">رابط</button>` : ''}
               <button onclick="openDetailModal('${escapeHtml(rec.rowId)}')" class="rounded-lg bg-indigo-50 px-2.5 py-1 text-[11px] font-bold text-indigo-700">تفاصيل</button>
-              <button onclick="quickShareTeacher('${escapeHtml(rec.rowId)}')" class="rounded-lg bg-sky-50 px-2.5 py-1 text-[11px] font-bold text-sky-700">مشاركة</button>
               <button onclick="openEditModal('${escapeHtml(rec.rowId)}')" class="rounded-lg bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700">تعديل</button>
             </div>
           </div>
@@ -2175,7 +1959,7 @@
           <th class="px-3 py-3 text-center bg-purple-50/70 text-purple-800">إجمالي الاستئذانات</th>
           <th class="px-3 py-3 text-center bg-slate-100 text-slate-900">المجموع الكلي</th>
           <th class="px-3 py-3 text-center min-w-[165px]">مؤشر الحسم (${minsToHHMM(threshold)})</th>
-          <th class="px-3 py-3 text-center">التفاصيل والرابط</th>
+          <th class="px-3 py-3 text-center">التفاصيل</th>
         </tr>
       `;
       let list = Object.values(cumMap).filter((item) => {
@@ -2212,12 +1996,7 @@
             <td class="px-3 py-3 text-center bg-purple-50/25">${it.permDays > 0 ? `<div class="font-bold text-purple-700 tabular-nums">${minsToHHMM(it.totalPermMin)}</div><div class="text-[9px] text-purple-600">${it.permDays} مرات</div>` : '<span class="text-slate-300">-</span>'}</td>
             <td class="px-3 py-3 text-center bg-slate-50"><div class="font-bold text-slate-900 tabular-nums text-sm">${minsToHHMM(it.totalEffectiveMin)}</div><div class="text-[9px] text-slate-500">${it.totalEffectiveMin} دقيقة</div></td>
             <td class="px-3 py-3"><div class="flex items-center gap-2"><div class="h-2 flex-1 rounded-full bg-slate-200 overflow-hidden"><div class="h-full ${barColor}" style="width:${pct}%"></div></div><span class="text-[10px] font-bold tabular-nums">${pct}%</span></div>${deductDays > 0 ? `<p class="text-center text-[10px] font-bold text-rose-700 mt-1">⚠️ يستوجب حسم ${deductDays} يوم</p>` : `<p class="text-center text-[9px] text-slate-400 mt-0.5">متبقي: ${minsToHHMM(threshold - it.totalEffectiveMin)}</p>`}</td>
-            <td class="px-3 py-3 text-center">
-              <div class="inline-flex items-center gap-1">
-                ${it.id ? `<button onclick="copyTeacherShareLink('${escapeHtml(it.id)}', '${escapeHtml(it.name)}')" class="rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-700 px-2.5 py-1.5 text-[11px] font-bold cursor-pointer" title="نسخ رابط صفحة المعلم">🔗 رابط</button>` : ''}
-                <button onclick="openDetailByKey('${escapeHtml(it.key)}')" class="rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 px-2.5 py-1.5 text-[11px] font-bold cursor-pointer">السجل</button>
-              </div>
-            </td>
+            <td class="px-3 py-3 text-center"><button onclick="openDetailByKey('${escapeHtml(it.key)}')" class="rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 px-3 py-1.5 text-[11px] font-bold cursor-pointer">السجل الكامل</button></td>
           </tr>
         `;
       }).join('');
@@ -2361,6 +2140,96 @@
     }
 
     // بطاقة المعلم التفصيلية
+
+    function shareTeacherPage(rowId) {
+      const rec = findRowById(rowId);
+      if (!rec || !rec.id) { showToast('لا يوجد رقم هوية لهذا المعلم.', 'error'); return; }
+      const url = `${location.origin}${location.pathname}?view=teacher&id=${encodeURIComponent(normalizeDigits(rec.id).replace(/\D/g,''))}`;
+      if (navigator.share) {
+        navigator.share({ title: `صفحة المعلم - ${rec.name}`, url }).catch(() => {});
+      } else if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(url).then(() => showToast('تم نسخ رابط صفحة المعلم.', 'success'))
+          .catch(() => prompt('انسخ رابط صفحة المعلم:', url));
+      } else prompt('انسخ رابط صفحة المعلم:', url);
+    }
+
+    window.renderSharedTeacherPage = function () {
+      const params = new URLSearchParams(location.search);
+      if (params.get('view') !== 'teacher') return;
+      const wanted = normalizeDigits(params.get('id') || '').replace(/\D/g, '');
+      const root = document.getElementById('sharedTeacherPage');
+      const shell = document.getElementById('appShell');
+      if (!root || !shell) return;
+      shell.classList.add('hidden');
+      root.classList.remove('hidden');
+      if (!wanted) { root.innerHTML = '<div class="shared-card">رابط صفحة المعلم غير مكتمل.</div>'; return; }
+      const entries = [];
+      for (const [dayKey, day] of Object.entries(state.days || {})) {
+        for (const rec of (day.records || [])) {
+          const rid = normalizeDigits(rec.id || '').replace(/\D/g, '');
+          if (rid === wanted) {
+            const m = computeRecordMetrics(rec, day);
+            entries.push({ dayKey, day, rec, m });
+          }
+        }
+      }
+      entries.sort((a,b) => String(b.dayKey).localeCompare(String(a.dayKey)));
+      if (!entries.length) {
+        if (!window.huduriCloudReady) {
+          root.innerHTML = `<div class="shared-wrap"><div class="shared-card"><div class="shared-kicker">نظام حضوري</div><h1>السجل الشخصي للمعلم</h1><p>جارٍ تحميل السجل المحدث من السحابة...</p></div></div>`;
+        } else {
+          root.innerHTML = `<div class="shared-wrap"><div class="shared-card"><h1>صفحة المعلم</h1><p>لا توجد بيانات مسجلة لهذه الهوية في الأرشيف السحابي.</p></div></div>`;
+        }
+        return;
+      }
+      const first = entries[0].rec;
+      const lateDays = entries.filter(x => (x.m.lateMin || 0) > 0);
+      const earlyDays = entries.filter(x => (x.m.earlyMin || 0) > 0);
+      const absentDays = entries.filter(x => x.rec.status !== 'present');
+      const late = entries.reduce((n,x)=>n+(x.m.lateMin||0),0);
+      const early = entries.reduce((n,x)=>n+(x.m.earlyMin||0),0);
+      const dayLabel = x => escapeHtml(x.day.label || x.dayKey);
+      const makeList = (list, type) => {
+        if (!list.length) return '<p class="shared-empty">لا توجد أيام مسجلة في هذه الفئة.</p>';
+        return `<div class="shared-day-list">${list.map(x => {
+          let detail = '';
+          if (type === 'late') detail = `التأخر: ${minsToHHMM(x.m.lateMin || 0)}`;
+          else if (type === 'early') detail = `الانصراف المبكر: ${minsToHHMM(x.m.earlyMin || 0)}`;
+          else detail = escapeHtml(x.rec.leaveLabel || (x.rec.status === 'absent' ? 'غياب' : 'إجازة'));
+          return `<div class="shared-day-row"><strong>${dayLabel(x)}</strong><span>${detail}</span></div>`;
+        }).join('')}</div>`;
+      };
+      root.innerHTML = `<div class="shared-wrap"><div class="shared-card">
+        <div class="shared-top"><div><div class="shared-kicker">نظام حضوري</div><h1>السجل الشخصي للمعلم</h1><p>ثانوية الأمير عبد المجيد بن عبدالعزيز</p></div><div class="shared-mark">📋</div></div>
+        <div class="shared-name">${escapeHtml(first.name || 'المعلم')}</div><div class="shared-id">رقم الهوية: ${escapeHtml(first.id || wanted)}</div>
+        <div class="shared-stats">
+          <button type="button" class="shared-stat stat-absence" data-kind="absence" aria-expanded="false"><span class="stat-icon">🚫</span><strong>${absentDays.length}</strong><span>أيام الغياب والإجازات</span><small>اضغط لعرض الأيام</small></button>
+          <button type="button" class="shared-stat stat-late" data-kind="late" aria-expanded="false"><span class="stat-icon">⏰</span><strong>${lateDays.length}</strong><span>أيام التأخر</span><small>اضغط لعرض الأيام</small></button>
+          <button type="button" class="shared-stat stat-early" data-kind="early" aria-expanded="false"><span class="stat-icon">🚪</span><strong>${earlyDays.length}</strong><span>أيام الانصراف المبكر</span><small>اضغط لعرض الأيام</small></button>
+        </div>
+        <div id="sharedDetailPanel" class="shared-detail-panel" hidden aria-live="polite"></div>
+        <div class="shared-stats shared-totals">
+          <div><strong>${entries.length}</strong><span>إجمالي الأيام المسجلة</span></div>
+          <div><strong>${minsToHHMM(late)}</strong><span>مجموع مدة التأخر</span></div>
+          <div><strong>${minsToHHMM(early)}</strong><span>مجموع مدة الانصراف المبكر</span></div>
+        </div>
+        <div class="shared-foot">تتحدث هذه الصفحة تلقائياً عند تحديث بيانات النظام السحابية.</div>
+      </div></div>`;
+      const panel = root.querySelector('#sharedDetailPanel');
+      const groups = { absence: absentDays, late: lateDays, early: earlyDays };
+      const labels = { absence: '🚫 أيام الغياب والإجازات', late: '⏰ أيام التأخر', early: '🚪 أيام الانصراف المبكر' };
+      root.querySelectorAll('.shared-stat').forEach(button => {
+        button.addEventListener('click', () => {
+          const kind = button.dataset.kind;
+          const wasOpen = button.getAttribute('aria-expanded') === 'true';
+          root.querySelectorAll('.shared-stat').forEach(b => b.setAttribute('aria-expanded', 'false'));
+          if (wasOpen) { panel.hidden = true; panel.innerHTML = ''; return; }
+          button.setAttribute('aria-expanded', 'true');
+          panel.innerHTML = `<h2>${labels[kind]}</h2>${makeList(groups[kind], kind)}`;
+          panel.hidden = false;
+        });
+      });
+    };
     function quickShareTeacher(rowId) {
       const day = state.days[state.activeDayKey];
       const rec = findRowById(rowId);
@@ -2380,11 +2249,10 @@
         `────────────────`,
         `🧮 *التراكمي (كل الأيام):*`,
         `تأخر: ${minsToHHMM(cum.totalLateMin)} | مبكر: ${minsToHHMM(cum.totalEarlyMin)} | المجموع: ${minsToHHMM(cum.totalEffectiveMin)}`,
-        ...(rec.id ? [`🔗 *رابط صفحة المعلم:*`, buildTeacherShareUrl(rec.id)] : []),
         `────────────────`,
         OFFICIAL_FOOTER_TEXT,
       ];
-      copyText(lines.join('\n'), `تم نسخ تقرير «${rec.name}» مع رابط صفحته للمشاركة عبر واتساب!`);
+      copyText(lines.join('\n'), `تم نسخ تقرير «${rec.name}» للمشاركة عبر واتساب!`);
     }
 
     function openDetailModal(rowId) { const rec = findRowById(rowId); if (rec) openDetailByKey(getTeacherIdentityKey(rec)); }
@@ -2446,16 +2314,6 @@
         </div>
       `;
 
-      const detailLinkBtn = document.getElementById('detailLinkBtn');
-      if (detailLinkBtn) {
-        if (entry.id) {
-          detailLinkBtn.classList.remove('hidden');
-          detailLinkBtn.onclick = () => copyTeacherShareLink(entry.id, entry.name);
-        } else {
-          detailLinkBtn.classList.add('hidden');
-        }
-      }
-
       document.getElementById('detailCopyBtn').onclick = () => {
         copyText([
           `📊 *بطاقة انضباط معلم — نظام حضوري*`,
@@ -2468,10 +2326,9 @@
           `🚪 الانصراف المبكر: ${minsToHHMM(entry.totalEarlyMin)}`,
           `📝 الاستئذانات: ${entry.permDays} مرات (${minsToHHMM(entry.totalPermMin)})`,
           `🧮 المجموع الكلي: ${minsToHHMM(entry.totalEffectiveMin)}`,
-          ...(entry.id ? [`🔗 *رابط صفحة المعلم:*`, buildTeacherShareUrl(entry.id)] : []),
           `────────────────`,
           OFFICIAL_FOOTER_TEXT,
-        ].join('\n'), 'تم نسخ بطاقة المعلم مع رابط صفحته للواتساب!');
+        ].join('\n'), 'تم نسخ بطاقة المعلم للواتساب!');
       };
 
       document.getElementById('detailPrintBtn').onclick = () => {
@@ -2587,7 +2444,7 @@
       copyText(lines.join('\n'), 'تم النسخ مع التذييل الرسمي!');
     }
 
-    // قراءة PDF
+    // قراءة PDF مبسطة وموثوقة
     function openUploadModal(tab = 'pdf') {
       closeAllDropdowns(); pendingImports = [];
       document.getElementById('parsedPreviewArea').classList.add('hidden');
@@ -2602,6 +2459,7 @@
       document.getElementById('tabPasteBtn').className = tab === 'paste' ? 'upload-tab rounded-t-xl bg-white border border-b-0 border-slate-200 px-4 py-2.5 text-xs sm:text-sm font-bold text-huduri-800 cursor-pointer' : 'upload-tab rounded-t-xl px-4 py-2.5 text-xs sm:text-sm font-bold text-slate-500 cursor-pointer';
     }
 
+    // قارئ PDF هندسي متكامل يقرأ جميع الصفحات والأعمدة العربية من تقارير منصة حضوري
     async function parseHuduriPdfFile(file, onProgress) {
       if (!window.pdfjsLib) throw new Error('مكتبة PDF.js غير محملة.');
       const buffer = await file.arrayBuffer();
@@ -2622,6 +2480,7 @@
           w: Math.round(it.width || 0),
         })).filter((it) => it.str.length > 0);
 
+        // حفظ صورة مصغرة للصفحة الأصلية للمراجعة البصرية لاحقاً
         try {
           const vp = page.getViewport({ scale: 1.0 });
           const canvas = document.createElement('canvas');
@@ -2631,6 +2490,7 @@
           pageImages.push(canvas.toDataURL('image/jpeg', 0.65));
         } catch (_) {}
 
+        // تجميع العناصر في صفوف بناءً على الإحداثي العمودي Y
         const rowsMap = new Map();
         for (const it of items) {
           let foundY = null;
@@ -2652,6 +2512,7 @@
         }
       }
 
+      // استخراج التاريخ الميلادي والهجري من اسم الملف أو الترويسة
       const metaSrc = normalizeArabic(file.name + ' ' + fullTextHeader);
       let dayKey = '';
       const isoMatch = metaSrc.match(/(20\d{2})[-_/](\d{1,2})[-_/](\d{1,2})/);
@@ -2666,6 +2527,7 @@
         dayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
       }
 
+      // استخراج سجلات المعلمين بناءً على رقم الهوية الوطنية (10 أرقام تبدأ بـ 1 أو 2)
       const knownNamesById = {};
       Object.values(state.days || {}).forEach((d) => {
         (d.records || []).forEach((rec) => {
@@ -2677,6 +2539,7 @@
       });
 
       const records = [];
+      const seenIds = new Set();
       let serial = 1;
 
       for (const r of allRows) {
@@ -2691,6 +2554,7 @@
         const isLeave = /اجازة|إجازة|مرضية|اضطرارية/.test(r.text);
         const hasPerm = /شخصي|طارئ|استئذان/.test(r.text);
 
+        // محاولة استخراج الاسم من النصوص العربية فقط مع استبعاد الكلمات الإدارية
         const rawName = r.text
           .replace(nid, '')
           .replace(/\b\d{1,2}:\d{2}\b/g, '')
@@ -2713,6 +2577,7 @@
           } else if (times.length >= 3) {
             checkIn = times[0];
             const secondMin = timeToMins(times[1]);
+            // إذا كان الوقت الثاني صغيراً جداً (أقل من 5 ساعات) فهو غالباً مدة تأخر وليس وقت انصراف
             if (secondMin !== null && secondMin < 300) {
               pdfLate = secondMin;
               checkOut = times[2] ? normalizeCheckOut24(times[2]) : '';
@@ -2831,88 +2696,79 @@
         records.push({
           rowId: `paste_${idM[1]}_${serial}`, serial: serial++,
           name: line.replace(idM[1], '').replace(/\b\d{1,2}:\d{2}\b/g, '').replace(/\d+/g, '').trim() || `معلم ${idM[1]}`,
-          id: idM[1],
-          status: times.length > 0 ? 'present' : (isLeave ? 'leave' : (isAbsent ? 'absent' : 'present')),
+          id: idM[1], status: times.length ? 'present' : (isLeave ? 'leave' : (isAbsent ? 'absent' : 'present')),
           checkIn: times[0] ? minsToHHMM(timeToMins(times[0])) : '',
-          checkOut: times[1] ? normalizeCheckOut24(times[1]) : '',
-          pdfLate: 0, pdfEarly: 0,
-          schoolIn: state.settings.defaultSchool, schoolOut: state.settings.defaultSchool,
+          checkOut: times.length >= 2 ? normalizeCheckOut24(times[times.length === 4 ? 2 : 1]) : '',
+          pdfLate: 0, pdfEarly: 0, schoolIn: state.settings.defaultSchool, schoolOut: state.settings.defaultSchool,
           leaveLabel: hasPerm ? 'شخصي - طارئ' : (isLeave ? 'اجازة سنوية' : (isAbsent ? 'غياب' : '')),
-          hasPermission: hasPerm && times.length > 0, permType: hasPerm ? 'شخصي - طارئ' : '',
-          permFrom: '', permTo: '', permMinsOverride: null, permIsMidday: false, notes: '',
+          hasPermission: times.length > 0 && hasPerm, permType: hasPerm ? 'شخصي - طارئ' : '', permFrom: '', permTo: '', permMinsOverride: null, permIsMidday: false, notes: '',
         });
       }
-      if (!records.length) { showToast('لم يتم العثور على أرقام هوية في النص.', 'warning'); return; }
+      if (!records.length) { showToast('لم يُعثر على أرقام هوية (10 أرقام).', 'error'); return; }
       const today = new Date();
-      const dayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-      pendingImports = [{
-        dayKey, label: `تقرير ملصوق (${dayKey})`, schoolName: state.settings.defaultSchool,
-        sourceFile: 'نص ملصوق', shiftStart: state.settings.shiftStart, shiftEnd: state.settings.shiftEnd,
-        pdfStats: null, records,
-      }];
+      const dk = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+      pendingImports = [{ dayKey: dk, label: `تقرير مستورد (${dk})`, schoolName: state.settings.defaultSchool, sourceFile: 'نص ملصق', shiftStart: state.settings.shiftStart, shiftEnd: state.settings.shiftEnd, pdfStats: null, records }];
       document.getElementById('confirmImportBtn').disabled = false;
       const area = document.getElementById('parsedPreviewArea');
       area.classList.remove('hidden');
-      area.innerHTML = `<div class="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 text-xs font-bold text-emerald-900">✅ تم استخراج ${records.length} معلم من النص الملصوق.</div>`;
+      area.innerHTML = `<div class="rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-xs font-bold text-emerald-800">تم استخراج ${records.length} معلم بنجاح. اضغط «اعتماد وحفظ في الأرشيف».</div>`;
     }
-
     function commitImportedDays() {
       if (!pendingImports.length) return;
-      const overwrite = document.getElementById('overwriteDayCheck').checked;
-      let added = 0;
+      const overwrite = document.getElementById('overwriteDayCheck')?.checked !== false;
       for (const imp of pendingImports) {
-        if (!state.days[imp.dayKey] || overwrite) {
-          state.days[imp.dayKey] = imp;
-          state.activeDayKey = imp.dayKey;
-          added++;
-        }
+        if (!overwrite && state.days[imp.dayKey]) continue;
+        state.days[imp.dayKey] = imp;
+        state.activeDayKey = imp.dayKey;
       }
-      pendingImports = [];
-      saveState(); closeModal('uploadModal'); state.viewMode = 'daily'; renderAll();
-      showToast(`تم حفظ ${added} يوم في الأرشيف بنجاح.`, 'success');
+      saveState(); closeModal('uploadModal'); renderAll(); showToast('تم الحفظ في الأرشيف بنجاح!', 'success');
     }
 
+    // عارض صور صفحات التقرير الأصلي (للمطابقة البصرية)
     function showOriginalPdfPages() {
       const day = state.days[state.activeDayKey];
       if (!day || !Array.isArray(day.sourcePageImages) || !day.sourcePageImages.length) {
-        showToast('لا توجد صور محفوظة لهذا اليوم.', 'info'); return;
+        showToast('لا توجد صور أصلية محفوظة لهذا اليوم.', 'warning'); return;
       }
-      const win = window.open('', '_blank');
-      if (!win) { showToast('يرجى السماح بالنوافذ المنبثقة لعرض الصور.', 'warning'); return; }
-      win.document.write(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><title>صور التقرير الأصلي</title></head><body style="margin:0;padding:16px;background:#f1f5f9;text-align:center;">${day.sourcePageImages.map((src, i) => `<div style="margin-bottom:16px;"><div style="font-family:Tahoma;margin-bottom:6px;font-weight:bold;">صفحة ${i + 1}</div><img src="${src}" style="max-width:100%;border-radius:8px;box-shadow:0 4px 12px rgba(0,0,0,0.15);" /></div>`).join('')}</body></html>`);
-      win.document.close();
+      document.getElementById('detailTeacherName').textContent = `صور التقرير الأصلي: ${day.label}`;
+      document.getElementById('detailTeacherMeta').textContent = `${day.sourcePageImages.length} صفحة محفوظة للمطابقة البصرية`;
+      document.getElementById('detailModalBody').innerHTML = day.sourcePageImages.map((src, idx) => `
+        <div class="rounded-2xl border border-slate-200 overflow-hidden bg-slate-100 p-2">
+          <div class="text-xs font-bold text-slate-700 mb-2 px-1">الصفحة ${idx + 1}</div>
+          <img src="${src}" alt="صفحة ${idx + 1}" class="w-full h-auto rounded-xl shadow-sm" />
+        </div>
+      `).join('');
+      document.getElementById('detailCopyBtn').onclick = () => showToast('هذه معاينة لصور التقرير الأصلي.', 'info');
+      document.getElementById('detailPrintBtn').onclick = () => window.print();
+      openModal('detailModal');
     }
 
-    // نسخ احتياطي JSON
-    function exportJSONBackup() {
-      closeAllDropdowns();
-      downloadBlob(JSON.stringify(state, null, 2), `huduri_backup_${new Date().toISOString().slice(0, 10)}.json`, 'application/json');
-      showToast('تم تحميل النسخة الاحتياطية (JSON).', 'success');
-    }
-
-    function importJSONBackup(event) {
-      closeAllDropdowns();
-      const file = event.target.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        try {
-          const parsed = JSON.parse(e.target.result);
-          if (parsed && parsed.days && typeof parsed.days === 'object') {
-            state = { ...state, ...parsed, settings: { ...state.settings, ...(parsed.settings || {}) } };
-            saveState(); renderAll(); showToast('تمت استعادة النسخة الاحتياطية بنجاح.', 'success');
-          } else {
-            showToast('ملف النسخة الاحتياطية غير صالح.', 'error');
-          }
-        } catch (err) {
-          showToast('تعذر قراءة ملف JSON.', 'error');
+    // تفعيل السحب والإفلات الفعلي لملفات PDF في أي مكان بالصفحة
+    (function setupDragAndDrop() {
+      const overlay = document.getElementById('dragOverlay');
+      let dragCounter = 0;
+      window.addEventListener('dragenter', (e) => {
+        if (e.dataTransfer && Array.from(e.dataTransfer.types).includes('Files')) {
+          e.preventDefault(); dragCounter++;
+          overlay.classList.remove('hidden'); overlay.classList.add('flex');
         }
-      };
-      reader.readAsText(file);
-      event.target.value = '';
-    }
+      });
+      window.addEventListener('dragover', (e) => { e.preventDefault(); });
+      window.addEventListener('dragleave', () => {
+        dragCounter = Math.max(0, dragCounter - 1);
+        if (dragCounter === 0) { overlay.classList.add('hidden'); overlay.classList.remove('flex'); }
+      });
+      window.addEventListener('drop', async (e) => {
+        e.preventDefault(); dragCounter = 0;
+        overlay.classList.add('hidden'); overlay.classList.remove('flex');
+        const files = Array.from(e.dataTransfer?.files || []).filter((f) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name));
+        if (!files.length) { showToast('يرجى إفلات ملفات PDF فقط.', 'warning'); return; }
+        openUploadModal('pdf');
+        await processPdfFileList(files);
+      });
+    })();
 
-    // أدوات عامة للواجهات
+    // دوال النوافذ والنسخ والتصدير المساعدة
     function openModal(id) {
       const el = document.getElementById(id);
       if (!el) return;
@@ -2925,144 +2781,221 @@
       el.classList.add('hidden');
       el.classList.remove('flex');
     }
-    function toggleDropdown(id) {
-      const target = document.getElementById(id);
-      const isHidden = target.classList.contains('hidden');
-      closeAllDropdowns();
-      if (isHidden) target.classList.remove('hidden');
-    }
-    function closeAllDropdowns() {
-      document.querySelectorAll('.dropdown-menu').forEach((el) => el.classList.add('hidden'));
-    }
-    document.addEventListener('click', (e) => {
-      if (!e.target.closest('.dropdown-wrap')) closeAllDropdowns();
-    });
-
     function showConfirm(title, message, onConfirm) {
       document.getElementById('confirmTitle').textContent = title;
       document.getElementById('confirmMessage').textContent = message;
-      const btn = document.getElementById('confirmActionBtn');
-      btn.onclick = () => { closeModal('confirmModal'); if (typeof onConfirm === 'function') onConfirm(); };
+      document.getElementById('confirmActionBtn').onclick = () => {
+        closeModal('confirmModal');
+        if (typeof onConfirm === 'function') onConfirm();
+      };
       openModal('confirmModal');
     }
-
-    function showToast(message, type = 'info') {
-      const box = document.getElementById('toastContainer');
-      const colors = {
-        success: 'bg-emerald-700 text-white',
-        error: 'bg-rose-700 text-white',
-        warning: 'bg-amber-500 text-slate-900',
-        info: 'bg-slate-800 text-white',
-      };
-      const el = document.createElement('div');
-      el.className = `pointer-events-auto rounded-2xl px-4 py-2.5 text-xs font-bold shadow-xl animate-toast ${colors[type] || colors.info}`;
-      el.textContent = message;
-      box.appendChild(el);
-      setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.25s'; setTimeout(() => el.remove(), 260); }, 3200);
-    }
-
-    function copyText(text, successMsg = 'تم النسخ إلى الحافظة!') {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text).then(() => showToast(successMsg, 'success')).catch(() => fallbackCopy(text, successMsg));
-      } else {
-        fallbackCopy(text, successMsg);
-      }
-    }
-    function fallbackCopy(text, successMsg) {
+    function copyText(text, successMsg = 'تم النسخ!') {
       const ta = document.createElement('textarea');
       ta.value = text;
       ta.style.position = 'fixed';
       ta.style.opacity = '0';
       document.body.appendChild(ta);
       ta.select();
-      try { document.execCommand('copy'); showToast(successMsg, 'success'); } catch (_) { showToast('تعذر النسخ تلقائياً', 'error'); }
-      ta.remove();
+      try {
+        document.execCommand('copy');
+        showToast(successMsg, 'success');
+      } catch (err) {
+        showToast('تعذر النسخ التلقائي.', 'error');
+      }
+      document.body.removeChild(ta);
     }
-
-    function downloadBlob(content, filename, mime) {
-      const blob = new Blob([content], { type: mime });
+    function downloadBlob(content, filename, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.href = url; a.download = filename; a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+    function exportJSONBackup() {
+      closeAllDropdowns();
+      downloadBlob(JSON.stringify(state, null, 2), `huduri_backup_${new Date().toISOString().slice(0, 10)}.json`, 'application/json;charset=utf-8;');
+      showToast('تم تحميل النسخة الاحتياطية (JSON).', 'success');
+    }
+    function importJSONBackup(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (parsed && parsed.days && typeof parsed.days === 'object') {
+            state = { ...state, ...parsed, settings: { ...state.settings, ...(parsed.settings || {}) } };
+            saveState();
+            renderAll();
+            showToast('تمت استعادة النسخة الاحتياطية بنجاح.', 'success');
+          } else {
+            showToast('ملف النسخة الاحتياطية غير صالح.', 'error');
+          }
+        } catch (err) {
+          showToast('تعذر قراءة ملف JSON.', 'error');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
     }
 
-    // السحب والإفلات لرفع PDF
-    let dragCounter = 0;
-    window.addEventListener('dragenter', (e) => {
-      if (isTeacherPublicMode) return;
-      e.preventDefault(); dragCounter++;
-      document.getElementById('dragOverlay').classList.remove('hidden');
-      document.getElementById('dragOverlay').classList.add('flex');
-    });
-    window.addEventListener('dragleave', (e) => {
-      if (isTeacherPublicMode) return;
-      e.preventDefault(); dragCounter--;
-      if (dragCounter <= 0) {
-        dragCounter = 0;
-        document.getElementById('dragOverlay').classList.add('hidden');
-        document.getElementById('dragOverlay').classList.remove('flex');
-      }
-    });
-    window.addEventListener('dragover', (e) => e.preventDefault());
-    window.addEventListener('drop', async (e) => {
-      if (isTeacherPublicMode) return;
-      e.preventDefault(); dragCounter = 0;
-      document.getElementById('dragOverlay').classList.add('hidden');
-      document.getElementById('dragOverlay').classList.remove('flex');
-      const files = Array.from(e.dataTransfer?.files || []).filter((f) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name));
-      if (files.length) {
-        openUploadModal('pdf');
-        await processPdfFileList(files);
-      }
+    function toggleDropdown(id) { const menu = document.getElementById(id); const h = menu.classList.contains('hidden'); closeAllDropdowns(); if (h) menu.classList.remove('hidden'); }
+    function closeAllDropdowns() { document.querySelectorAll('.dropdown-menu').forEach((el) => el.classList.add('hidden')); }
+    function showToast(msg, type = 'info') {
+      const box = document.getElementById('toastContainer');
+      const colors = { success: 'bg-emerald-700 text-white', error: 'bg-rose-700 text-white', warning: 'bg-amber-500 text-slate-950', info: 'bg-slate-800 text-white' };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto animate-toast rounded-2xl px-4 py-2.5 text-xs font-bold shadow-xl ${colors[type] || colors.info}`;
+      el.textContent = msg; box.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.25s ease'; setTimeout(() => el.remove(), 260); }, 3200);
+    }
+
+    document.addEventListener('click', (e) => { if (!e.target.closest('.dropdown-wrap')) closeAllDropdowns(); });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { closeAllDropdowns(); ['reportsModal', 'uploadModal', 'editModal', 'detailModal', 'settingsModal', 'addTeacherModal', 'confirmModal'].forEach(closeModal); }
     });
 
-    // التشغيل الأولي للتطبيق
     loadState();
     renderAll();
+    window.renderSharedTeacherPage?.();
+  </script>
 
-    // تحديث لحظي تلقائي لصفحة المعلم عند حدوث أي تغيير في البيانات (نفس المتصفح أو تبويب آخر)
-    window.addEventListener('storage', (e) => {
-      if (e.key === STORAGE_KEY && e.newValue) {
-        try {
-          const parsed = JSON.parse(e.newValue);
-          if (parsed && parsed.days && typeof parsed.days === 'object') {
-            isApplyingRemoteState = true;
-            state = {
-              ...state,
-              ...parsed,
-              settings: { ...state.settings, ...(parsed.settings || {}) },
-              hiddenTeacherKeys: Array.isArray(parsed.hiddenTeacherKeys) ? parsed.hiddenTeacherKeys : [],
-            };
-            isApplyingRemoteState = false;
-            renderAll();
-          }
-        } catch (_) {}
-      }
-    });
+  <!-- ========================= الربط السحابي التلقائي (Firebase Firestore) ========================= -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-    // فحص خفيف دوري كل 3 ثوانٍ في وضع صفحة المعلم لضمان عدم وجود تأخير أو شاشة فارغة
-    if (isTeacherPublicMode) {
-      setInterval(() => {
-        try {
-          const raw = localStorage.getItem(STORAGE_KEY);
-          if (raw) {
-            const parsed = JSON.parse(raw);
-            if (parsed && parsed.lastSaved && parsed.lastSaved !== state.lastSaved) {
-              isApplyingRemoteState = true;
-              state = {
-                ...state,
-                ...parsed,
-                settings: { ...state.settings, ...(parsed.settings || {}) },
-                hiddenTeacherKeys: Array.isArray(parsed.hiddenTeacherKeys) ? parsed.hiddenTeacherKeys : [],
-              };
-              isApplyingRemoteState = false;
-              renderPublicTeacherPage(publicTeacherId);
+    const firebaseConfig = {
+      apiKey: "AIzaSyAV5jD5las1gIbQ-haeVLKOowv8ZhA1SP4",
+      authDomain: "aomar1.firebaseapp.com",
+      projectId: "aomar1",
+      storageBucket: "aomar1.firebasestorage.app",
+      messagingSenderId: "668977715136",
+      appId: "1:668977715136:web:f98a95adb6d6b175375a25",
+      measurementId: "G-ZT8MXQ3MZC"
+    };
+
+    window.huduriCloudReady = false;
+    const isSharedTeacherView = new URLSearchParams(location.search).get("view") === "teacher";
+
+    try {
+      const app = initializeApp(firebaseConfig);
+      const db = getFirestore(app);
+      // المسار المطابق تماماً لقواعد الحماية (Rules) في صورتك
+      const stateDocRef = doc(db, "huduri_data", "state_main");
+
+      // الاستماع للتحديثات الفورية من السحابة
+      onSnapshot(
+        stateDocRef,
+        (snapshot) => {
+          if (snapshot.exists()) {
+            const remote = snapshot.data();
+            if (remote && remote.payloadJson) {
+              try {
+                const parsed = JSON.parse(remote.payloadJson);
+                if (parsed && parsed.days && typeof parsed.days === "object") {
+                  const localTime = Date.parse(state.lastSaved || 0);
+                  const remoteTime = Date.parse(parsed.lastSaved || 0);
+                  if (isSharedTeacherView || remoteTime > localTime) {
+                    isApplyingRemoteState = true;
+                    state = {
+                      ...state,
+                      ...parsed,
+                      settings: { ...state.settings, ...(parsed.settings || {}) },
+                      hiddenTeacherKeys: Array.isArray(parsed.hiddenTeacherKeys) ? parsed.hiddenTeacherKeys : [],
+                    };
+                    if (!state.days[state.activeDayKey]) {
+                      state.activeDayKey = Object.keys(state.days).sort().reverse()[0];
+                    }
+                    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+                    renderAll();
+                    window.renderSharedTeacherPage?.();
+                    isApplyingRemoteState = false;
+                  }
+                }
+              } catch (e) {
+                console.warn("خطأ في تحليل البيانات السحابية:", e);
+              }
             }
+            window.huduriCloudReady = true;
+            window.renderSharedTeacherPage?.();
+            updateCloudBadge("synced", "متزامن سحابياً");
+          } else {
+            // في رابط المعلم لا ننشئ بيانات سحابية من ذاكرة جهاز الزائر.
+            window.huduriCloudReady = true;
+            window.renderSharedTeacherPage?.();
+            if (!isSharedTeacherView) window.scheduleHuduriCloudSave();
           }
-        } catch (_) {}
-      }, 3000);
+        },
+        (error) => {
+          console.error("خطأ في المزامنة السحابية:", error);
+          window.huduriCloudReady = true;
+          if (isSharedTeacherView) {
+            const root = document.getElementById("sharedTeacherPage");
+            if (root) root.innerHTML = `<div class="shared-wrap"><div class="shared-card"><h1>تعذر تحميل سجل المعلم</h1><p>تحقق من اتصال الإنترنت ومن صلاحية القراءة العامة لبيانات Firebase Firestore.</p></div></div>`;
+          }
+          updateCloudBadge("error", "وضع محلي (تعذر الاتصال)");
+        }
+      );
+
+      // جدولة الحفظ السحابي لتقليل عدد الكتابات (مناسب للخطة المجانية)
+      window.scheduleHuduriCloudSave = function () {
+        updateCloudBadge("saving", "جارٍ الحفظ السحابي...");
+        clearTimeout(cloudSyncTimer);
+        cloudSyncTimer = setTimeout(async () => {
+          try {
+            // إزالة الصور الثقيلة قبل الحفظ في المستند الواحد لتفادي حد 1MB
+            const cleanDays = {};
+            for (const [k, d] of Object.entries(state.days || {})) {
+              const { sourcePageImages, ...rest } = d;
+              cleanDays[k] = rest;
+            }
+            const payload = { ...state, days: cleanDays };
+            await setDoc(stateDocRef, {
+              payloadJson: JSON.stringify(payload),
+              updatedAt: state.lastSaved || new Date().toISOString()
+            });
+            updateCloudBadge("synced", "تم الحفظ سحابياً");
+          } catch (err) {
+            console.error("تعذر الحفظ في السحابة:", err);
+            updateCloudBadge("error", "تعذر الحفظ السحابي");
+          }
+        }, 700);
+      };
+    } catch (err) {
+      console.error("خطأ في تهيئة الاتصال السحابي:", err);
+      updateCloudBadge("error", "وضع محلي فقط");
     }
   </script>
+
+  <style>
+    .shared-wrap{min-height:100vh;background:#f1f5f9;padding:24px 12px;font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif}
+    .shared-card{max-width:1050px;margin:0 auto;background:white;border-radius:24px;padding:clamp(18px,4vw,34px);box-shadow:0 12px 40px #0f172a12;border:1px solid #e2e8f0}
+    .shared-top{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e2e8f0;padding-bottom:18px;color:#0a5c47}
+    .shared-kicker{font-size:12px;font-weight:800;color:#0d9488}.shared-top h1{font-size:25px;font-weight:900;margin:5px 0}.shared-top p{font-size:13px;color:#64748b}.shared-mark{font-size:34px;background:#e6f5f0;border-radius:18px;padding:14px}
+    .shared-name{font-size:24px;font-weight:900;margin-top:22px;color:#0f172a}.shared-id{font-size:13px;color:#64748b;margin-top:4px}
+    .shared-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:22px 0}.shared-stats div{background:#f0fdfa;border:1px solid #ccfbf1;border-radius:16px;padding:15px;text-align:center}.shared-stats strong{display:block;font-size:23px;color:#0f766e;font-variant-numeric:tabular-nums}.shared-stats span{font-size:12px;color:#475569}
+    .shared-card h2{font-size:17px;font-weight:900;margin:24px 0 12px}.shared-table-wrap{overflow:auto}.shared-table{width:100%;border-collapse:collapse;min-width:650px;font-size:13px}.shared-table th{background:#0a5c47;color:white;padding:12px}.shared-table td{padding:12px;border-bottom:1px solid #e2e8f0;text-align:center}.shared-table tr:nth-child(even){background:#f8fafc}.shared-foot{text-align:center;color:#94a3b8;font-size:11px;margin-top:24px}
+    @media(max-width:600px){.shared-stats{gap:6px}.shared-stats div{padding:10px 4px}.shared-stats strong{font-size:18px}.shared-stats span{font-size:10px}.shared-top h1{font-size:20px}} 
+    .shared-stats .shared-stat{width:100%;cursor:pointer;border-radius:18px;padding:14px 10px;display:flex;flex-direction:column;align-items:center;gap:5px;transition:transform .15s,border-color .15s}
+    .shared-stat:hover{transform:translateY(-2px)}.shared-stat:focus-visible{outline:3px solid #0f766e;outline-offset:3px}
+    .shared-stat strong{font-size:28px}.shared-stat small{font-size:10px;color:#64748b}.stat-icon{font-size:25px}
+    .stat-absence{background:#fff1f2!important;border-color:#fecdd3!important}.stat-absence strong{color:#be123c!important}
+    .stat-late{background:#fffbeb!important;border-color:#fde68a!important}.stat-late strong{color:#b45309!important}
+    .stat-early{background:#eff6ff!important;border-color:#bfdbfe!important}.stat-early strong{color:#1d4ed8!important}
+    .shared-stat[aria-expanded="true"]{box-shadow:inset 0 0 0 2px currentColor}
+    .shared-detail-panel{margin:8px 0 20px;padding:16px;border:1px solid #e2e8f0;border-radius:18px;background:#f8fafc}
+    .shared-detail-panel h2{font-size:17px;font-weight:900;margin:0 0 12px;color:#0f172a}
+    .shared-day-list{display:grid;gap:8px}.shared-day-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 13px;background:white;border:1px solid #e2e8f0;border-radius:12px;font-size:13px}
+    .shared-day-row span{color:#475569;text-align:left}.shared-empty{color:#64748b;text-align:center;padding:12px}
+    .shared-totals div{background:#f0fdfa}
+    @media(max-width:600px){.shared-stats .shared-stat{padding:10px 4px}.shared-stat strong{font-size:22px}.shared-stat span{font-size:11px}.shared-stat small{font-size:9px}.shared-day-row{align-items:flex-start;flex-direction:column;gap:4px}}
+  </style>
+
 </body>
 </html>
