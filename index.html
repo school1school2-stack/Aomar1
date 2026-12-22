@@ -3319,9 +3319,12 @@
     // تصنيف وصف العمود الأخير: الغياب لا يتحول إلى استئذان لمجرد وجود كلمة «رسمي».
     function detectPermissionType(text) {
       const t = normalizeArabic(text);
-      if (/مهمه\s+العمل/.test(t)) return 'مهمة العمل';
-      if (/(الدراسه|دراسه)\s+عن\s+بعد/.test(t)) return 'الدراسة عن بعد';
+      // نميز وصف الاستئذان من العمود الأخير، مع تقديم الأنواع المحددة على كلمة استئذان العامة.
       if (/شخصي/.test(t) && /طارئ/.test(t)) return 'شخصي - طارئ';
+      if (/مهمه\s*(العمل|عمل|رسميه)/.test(t) || /تكليف/.test(t)) return 'مهمة العمل';
+      if (/(الدراسه|دراسه|تعليم)\s*عن\s*بعد/.test(t)) return 'الدراسة عن بعد';
+      if (/استئذان/.test(t) && /رسمي/.test(t)) return 'استئذان رسمي';
+      if (/استئذان/.test(t) && /شخصي/.test(t)) return 'استئذان شخصي';
       if (/استئذان/.test(t)) return 'استئذان رسمي';
       if (/شخصي/.test(t)) return 'استئذان شخصي';
       if (/طارئ/.test(t)) return 'استئذان طارئ';
@@ -3466,9 +3469,11 @@
           const nextY = k < idEntries.length - 1 ? idEntries[k + 1].y : entry.y - 38;
           const topBound = Math.min(entry.y + 30, (entry.y + prevY) / 2 + 2);
           const bottomBound = Math.max(entry.y - 30, (entry.y + nextY) / 2 - 2);
-          const blockItems = items.filter((it) => it.y <= topBound && it.y >= bottomBound);
-          const blockText = normalizeArabic(blockItems.map((it) => it.str).join(' '));
+          // لا نستخدم نطاقاً رأسياً واسعاً حول رقم الهوية؛ فقد يضم كلمات من سجل مجاور.
+          // صف الجدول نفسه يحتوي رقم الهوية وأوقات الحضور ووصف الاستئذان في العمود الأخير.
           const rowLine = rows[entry.ri];
+          const blockItems = rowLine.items;
+          const blockText = normalizeArabic(blockItems.map((it) => it.str).join(' '));
           const nameCandidates = rowLine.items.filter((it) => /[\u0600-\u06FF]{2,}/.test(it.str) && !/غياب|اجازة|إجازة|شخصي|طارئ|مهمة|مرضية|اضطرارية|مقررات|رات|ثانوية|متوسطة|ابتدائية/.test(normalizeArabic(it.str)));
           let name = knownNamesById[entry.id] || nameCandidates.map((x) => x.str).join(' ').replace(/\s+/g, ' ').trim() || `معلم (${entry.id})`;
           const statusFromText = detectAttendanceStatus(blockText);
