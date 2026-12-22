@@ -222,29 +222,9 @@
             📄
           </div>
           <div>
-          <p class="text-xs font-bold text-slate-700 mb-2">نظام الدوام الرسمي (يحسب نهاية الدوام تلقائياً حسب يوم الأسبوع):</p>
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            <button type="button" onclick="applyScheduleSystem('summer')" class="rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 p-2.5 text-[11px] font-bold text-amber-900 text-right cursor-pointer">
-              <div class="text-xs mb-1">☀️ النظام الصيفي</div>
-              <div>بدء: <span class="tabular-nums">06:15</span></div>
-              <div class="text-[10px] font-semibold">أحد/اثنين: <span class="tabular-nums">12:45</span></div>
-              <div class="text-[10px] font-semibold">ثلاثاء/أربعاء/خميس: <span class="tabular-nums">11:55</span></div>
-            </button>
-            <button type="button" onclick="applyScheduleSystem('winter')" class="rounded-xl border border-sky-200 bg-sky-50 hover:bg-sky-100 p-2.5 text-[11px] font-bold text-sky-900 text-right cursor-pointer">
-              <div class="text-xs mb-1">❄️ النظام الشتوي</div>
-              <div>بدء: <span class="tabular-nums">06:45</span></div>
-              <div class="text-[10px] font-semibold">أحد/اثنين: <span class="tabular-nums">13:15</span></div>
-              <div class="text-[10px] font-semibold">ثلاثاء/أربعاء/خميس: <span class="tabular-nums">12:25</span></div>
-            </button>
-            <button type="button" onclick="applyScheduleSystem('ramadan')" class="rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 p-2.5 text-[11px] font-bold text-emerald-900 text-right cursor-pointer">
-              <div class="text-xs mb-1">🌙 رمضان الكريم</div>
-              <div>بدء: <span class="tabular-nums">09:00</span></div>
-              <div class="text-[10px] font-semibold">أحد/اثنين: <span class="tabular-nums">13:20</span></div>
-              <div class="text-[10px] font-semibold">ثلاثاء/أربعاء/خميس: <span class="tabular-nums">12:30</span></div>
-            </button>
+            <p class="text-xs sm:text-sm font-bold text-slate-800">استيراد تقرير حضوري اليومي (PDF)</p>
+            <p class="text-[11px] text-slate-600">اضغط لرفع ملف PDF أو اسحبه وأفلته مباشرة فوق الشاشة ليُحفظ في السجل والسحابة تلقائياً</p>
           </div>
-          <input type="hidden" id="setScheduleSystem" value="winter" />
-        </div>
         </div>
         <button type="button" onclick="openUploadModal('pdf')" class="inline-flex items-center gap-2 rounded-xl bg-huduri-700 hover:bg-huduri-800 px-5 py-2.5 text-xs font-bold text-white shadow-sm transition cursor-pointer">
           ⬆️ اختيار ورفع ملف PDF
@@ -800,13 +780,29 @@
       </div>
       <form onsubmit="saveSettings(event)" class="flex-1 overflow-y-auto p-5 space-y-4">
         <div>
-          <p class="text-xs font-bold text-slate-700 mb-2">نماذج دوام سريعة:</p>
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            <button type="button" onclick="applyShiftPreset('06:45','13:15')" class="rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 p-2 text-[11px] font-bold text-emerald-900 cursor-pointer">المسارات (ملفك)<br/><span class="tabular-nums">06:45 - 13:15</span></button>
-            <button type="button" onclick="applyShiftPreset('06:30','13:00')" class="rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 p-2 text-[11px] font-bold text-slate-800 cursor-pointer">الصيفي<br/><span class="tabular-nums">06:30 - 13:00</span></button>
-            <button type="button" onclick="applyShiftPreset('07:00','13:30')" class="rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 p-2 text-[11px] font-bold text-slate-800 cursor-pointer">الشتوي<br/><span class="tabular-nums">07:00 - 13:30</span></button>
-            <button type="button" onclick="applyShiftPreset('09:30','14:30')" class="rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 p-2 text-[11px] font-bold text-slate-800 cursor-pointer">رمضان<br/><span class="tabular-nums">09:30 - 14:30</span></button>
+          <p class="text-xs font-bold text-slate-700 mb-2">نظام الدوام الرسمي (يحسب نهاية الدوام تلقائياً حسب يوم الأسبوع):</p>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <button type="button" onclick="applyScheduleSystem('summer')" class="rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 p-2.5 text-[11px] font-bold text-amber-900 text-right cursor-pointer">
+              <div class="text-xs mb-1">☀️ النظام الصيفي</div>
+              <div>بدء: <span class="tabular-nums">06:15</span></div>
+              <div class="text-[10px] font-semibold">أحد/اثنين: <span class="tabular-nums">12:45</span></div>
+              <div class="text-[10px] font-semibold">ثلاثاء/أربعاء/خميس: <span class="tabular-nums">11:55</span></div>
+            </button>
+            <button type="button" onclick="applyScheduleSystem('winter')" class="rounded-xl border border-sky-200 bg-sky-50 hover:bg-sky-100 p-2.5 text-[11px] font-bold text-sky-900 text-right cursor-pointer">
+              <div class="text-xs mb-1">❄️ النظام الشتوي</div>
+              <div>بدء: <span class="tabular-nums">06:45</span></div>
+              <div class="text-[10px] font-semibold">أحد/اثنين: <span class="tabular-nums">13:15</span></div>
+              <div class="text-[10px] font-semibold">ثلاثاء/أربعاء/خميس: <span class="tabular-nums">12:25</span></div>
+            </button>
+            <button type="button" onclick="applyScheduleSystem('ramadan')" class="rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 p-2.5 text-[11px] font-bold text-emerald-900 text-right cursor-pointer">
+              <div class="text-xs mb-1">🌙 رمضان الكريم</div>
+              <div>بدء: <span class="tabular-nums">09:00</span></div>
+              <div class="text-[10px] font-semibold">أحد/اثنين: <span class="tabular-nums">13:20</span></div>
+              <div class="text-[10px] font-semibold">ثلاثاء/أربعاء/خميس: <span class="tabular-nums">12:30</span></div>
+            </button>
           </div>
+          <input type="hidden" id="setScheduleSystem" value="winter" />
+        </div>
         </div>
 
         <div class="grid grid-cols-2 gap-3">
@@ -1087,6 +1083,9 @@
       } catch (e) {
         console.warn('localStorage save error:', e);
       }
+      if (firestoreDocRef && !isSyncingFromCloud) {
+        scheduleFirestorePush();
+      }
     }
 
     function loadState() {
@@ -1107,23 +1106,43 @@
       } catch (e) {
         console.warn('localStorage load error:', e);
       }
-      if (!Object.keys(state.days || {}).length) {
+
+      if (!state.days || Object.keys(state.days).length === 0) {
         const sample = buildDefaultThursdaySample();
         state.days = { [sample.dayKey]: sample };
         state.activeDayKey = sample.dayKey;
+      } else if (!state.days[state.activeDayKey]) {
+        state.activeDayKey = Object.keys(state.days).sort().reverse()[0];
       }
-      Object.values(state.days).forEach((d) => {
-        (d.records || []).forEach((r) => {
-          const cid = normalizeDigits(r.id || '').replace(/\D/g, '');
-          if (cid && r.name && !r.name.includes('رات') && !r.name.startsWith('معلم (')) {
-            MASTER_TEACHER_NAMES_BY_ID[cid] = MASTER_TEACHER_NAMES_BY_ID[cid] || r.name;
-          }
-        });
-      });
     }
+    // ========================= إعدادات المزامنة السحابية (Cloud Firestore - مشروع aomar1) =========================
+    const FIREBASE_CONFIG = {
+      apiKey: 'AIzaSyAV5jD5las1gIbQ-haeVLKOowv8ZhA1SP4',
+      authDomain: 'aomar1.firebaseapp.com',
+      projectId: 'aomar1',
+      storageBucket: 'aomar1.firebasestorage.app',
+      messagingSenderId: '668977715136',
+      appId: '1:668977715136:web:f98a95adb6d6b175375a25',
+    };
 
-    // ========================= إعدادات المزامنة السحابية =========================
+    let firestoreDb = null;
     let firestoreDocRef = null;
+    let firestoreDaysCol = null;
+    let isSyncingFromCloud = false;
+    let cloudPushTimer = null;
+
+    try {
+      if (window.firebase && !window.firebase.apps.length) {
+        window.firebase.initializeApp(FIREBASE_CONFIG);
+      }
+      if (window.firebase && window.firebase.firestore) {
+        firestoreDb = window.firebase.firestore();
+        firestoreDocRef = firestoreDb.collection('huduri_data').doc('main_state');
+        firestoreDaysCol = firestoreDocRef.collection('days');
+      }
+    } catch (e) {
+      console.warn('Firebase init error:', e);
+    }
 
     function getCloudConfig() {
       try {
@@ -1136,7 +1155,12 @@
     function updateCloudBadge(status, label) {
       const badge = document.getElementById('cloudSyncBadge');
       if (!badge) return;
-      badge.textContent = label || (status === 'synced' ? 'متصل بالسحابة' : 'محفوظ محلياً');
+      badge.textContent = label || (status === 'synced' ? 'متصل بـ Firestore' : 'محفوظ محلياً');
+    }
+
+    function scheduleFirestorePush() {
+      if (cloudPushTimer) clearTimeout(cloudPushTimer);
+      cloudPushTimer = setTimeout(() => { pushStateToCloud(false); }, 600);
     }
 
     function openCloudSyncModal() {
@@ -1152,19 +1176,50 @@
       const url = (document.getElementById('cloudEndpointInput')?.value || '').trim();
       const autoSync = !!document.getElementById('cloudAutoSyncCheck')?.checked;
       localStorage.setItem(CLOUD_CFG_KEY, JSON.stringify({ url, autoSync }));
-      updateCloudBadge(url ? 'synced' : 'local', url ? 'مرتبط بالسحابة' : 'محفوظ محلياً');
+      updateCloudBadge(firestoreDocRef || url ? 'synced' : 'local', firestoreDocRef ? 'متصل بـ Firestore' : (url ? 'مرتبط بالسحابة' : 'محفوظ محلياً'));
       closeModal('cloudSyncModal');
       showToast('تم حفظ إعدادات المزامنة السحابية.', 'success');
     }
 
     function disconnectCloudSync() {
       localStorage.removeItem(CLOUD_CFG_KEY);
-      updateCloudBadge('local', 'محفوظ محلياً');
+      updateCloudBadge(firestoreDocRef ? 'synced' : 'local', firestoreDocRef ? 'متصل بـ Firestore' : 'محفوظ محلياً');
       closeModal('cloudSyncModal');
-      showToast('تم إلغاء الربط السحابي.', 'info');
+      showToast('تم إلغاء رابط REST المخصص.', 'info');
     }
 
     async function pushStateToCloud(notify = false) {
+      if (firestoreDocRef && firestoreDaysCol) {
+        try {
+          updateCloudBadge('syncing', 'جارٍ الرفع...');
+          const batch = firestoreDb.batch();
+          const metaPayload = {
+            settings: state.settings,
+            activeDayKey: state.activeDayKey,
+            hiddenTeacherKeys: state.hiddenTeacherKeys || [],
+            updatedAt: Date.now(),
+          };
+          batch.set(firestoreDocRef, metaPayload, { merge: true });
+
+          const dayEntries = Object.entries(state.days || {});
+          for (const [dk, dayObj] of dayEntries) {
+            if (!dk || !dayObj) continue;
+            const cleanDay = JSON.parse(JSON.stringify(dayObj));
+            delete cleanDay.sourcePageImages;
+            batch.set(firestoreDaysCol.doc(dk), cleanDay, { merge: true });
+          }
+          await batch.commit();
+          updateCloudBadge('synced', 'متزامن مع Firestore');
+          if (notify) showToast(`تم رفع ${dayEntries.length} يوم إلى سحابة Firestore بنجاح.`, 'success');
+          return;
+        } catch (e) {
+          console.error('Firestore push error:', e);
+          updateCloudBadge('error', 'خطأ في الرفع');
+          if (notify) showToast('تعذر الرفع إلى Firestore: ' + (e.message || ''), 'error');
+          return;
+        }
+      }
+
       const cfg = getCloudConfig();
       if (!cfg.url) { if (notify) showToast('أدخل رابط قاعدة البيانات السحابية أولاً.', 'warning'); return; }
       try {
@@ -1180,6 +1235,37 @@
     }
 
     async function pullStateFromCloud(notify = false) {
+      if (firestoreDocRef && firestoreDaysCol) {
+        try {
+          updateCloudBadge('syncing', 'جارٍ السحب...');
+          const [metaSnap, daysSnap] = await Promise.all([firestoreDocRef.get(), firestoreDaysCol.get()]);
+          isSyncingFromCloud = true;
+          if (metaSnap.exists) {
+            const meta = metaSnap.data() || {};
+            if (meta.settings) state.settings = { ...state.settings, ...meta.settings };
+            if (Array.isArray(meta.hiddenTeacherKeys)) state.hiddenTeacherKeys = meta.hiddenTeacherKeys;
+            if (meta.activeDayKey) state.activeDayKey = meta.activeDayKey;
+          }
+          if (!daysSnap.empty) {
+            daysSnap.forEach((doc) => {
+              const d = doc.data();
+              if (d && d.dayKey) state.days[d.dayKey] = d;
+            });
+          }
+          saveState();
+          renderAll();
+          isSyncingFromCloud = false;
+          updateCloudBadge('synced', 'متزامن مع Firestore');
+          if (notify) showToast(`تم سحب البيانات بنجاح (${Object.keys(state.days).length} يوم).`, 'success');
+          return;
+        } catch (e) {
+          isSyncingFromCloud = false;
+          console.error('Firestore pull error:', e);
+          if (notify) showToast('تعذر السحب من Firestore.', 'error');
+          return;
+        }
+      }
+
       const cfg = getCloudConfig();
       if (!cfg.url) { if (notify) showToast('أدخل رابط قاعدة البيانات السحابية أولاً.', 'warning'); return; }
       try {
@@ -1197,7 +1283,43 @@
       }
     }
 
-    function startFirestoreRealtimeListener() {}
+    function startFirestoreRealtimeListener() {
+      if (!firestoreDocRef || !firestoreDaysCol) return;
+      firestoreDocRef.onSnapshot((snap) => {
+        if (!snap.exists || snap.metadata.hasPendingWrites) return;
+        const meta = snap.data() || {};
+        isSyncingFromCloud = true;
+        if (meta.settings) state.settings = { ...state.settings, ...meta.settings };
+        if (Array.isArray(meta.hiddenTeacherKeys)) state.hiddenTeacherKeys = meta.hiddenTeacherKeys;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        isSyncingFromCloud = false;
+        renderAll();
+        updateCloudBadge('synced', 'متزامن مع Firestore');
+      }, (err) => console.warn('Firestore meta listener:', err));
+
+      firestoreDaysCol.onSnapshot((snap) => {
+        if (snap.metadata.hasPendingWrites) return;
+        let changed = false;
+        snap.docChanges().forEach((change) => {
+          const d = change.doc.data();
+          if (!d || !d.dayKey) return;
+          if (change.type === 'added' || change.type === 'modified') {
+            state.days[d.dayKey] = d;
+            changed = true;
+          } else if (change.type === 'removed') {
+            delete state.days[d.dayKey];
+            changed = true;
+          }
+        });
+        if (changed) {
+          isSyncingFromCloud = true;
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          isSyncingFromCloud = false;
+          renderAll();
+          updateCloudBadge('synced', 'متزامن مع Firestore');
+        }
+      }, (err) => console.warn('Firestore days listener:', err));
+    }
 
     // قائمة المصرح لهم بالدخول إلى لوحة المسؤول (المسؤول + مدير المدرسة)
     const ADMIN_AUTH_KEY = 'huduri_admin_auth';
