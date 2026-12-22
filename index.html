@@ -126,7 +126,7 @@
 </head>
 <body class="min-h-screen antialiased flex flex-col">
 
-  <!-- ========================= شاشة تسجيل دخول المسؤول (حماية لوحة التحكم) ========================= -->
+  <!-- ========================= شاشة تسجيل دخول المسؤول / المدير (حماية لوحة التحكم) ========================= -->
   <div id="adminLoginOverlay" class="hidden fixed inset-0 z-[100] items-center justify-center bg-gradient-to-br from-huduri-900 via-[#0a5240] to-slate-900 p-4 no-print">
     <div class="w-full max-w-md rounded-3xl bg-white shadow-2xl overflow-hidden animate-fade-slide">
       <div class="huduri-header-gradient px-6 py-7 text-center text-white">
@@ -136,17 +136,17 @@
           </svg>
         </div>
         <h1 class="text-lg font-bold">الدخول إلى لوحة المسؤول</h1>
-        <p class="mt-1 text-xs text-emerald-100/90">هذه الصفحة محمية ومخصصة لمسؤول النظام فقط</p>
+        <p class="mt-1 text-xs text-emerald-100/90">هذه الصفحة محمية ومخصصة لمسؤول النظام ومدير المدرسة فقط</p>
       </div>
 
       <form onsubmit="handleAdminLogin(event)" class="p-6 space-y-4">
         <div id="adminLoginError" class="hidden rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs font-bold text-rose-700 text-center">
-          ⚠️ الاسم أو رقم الهوية غير صحيح، لا يُسمح بالدخول إلا للمسؤول.
+          ⚠️ الاسم أو رقم الهوية غير صحيح، لا يُسمح بالدخول إلا للمسؤول أو المدير.
         </div>
 
         <div>
-          <label for="adminNameInput" class="block text-xs font-bold text-slate-700 mb-1.5">اسم المسؤول</label>
-          <input id="adminNameInput" type="text" required autocomplete="off" placeholder="أدخل اسم المسؤول..." class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm font-semibold text-slate-800 focus:border-huduri-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-huduri-500/20" />
+          <label for="adminNameInput" class="block text-xs font-bold text-slate-700 mb-1.5">الاسم</label>
+          <input id="adminNameInput" type="text" required autocomplete="off" placeholder="أدخل اسم المسؤول أو المدير..." class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm font-semibold text-slate-800 focus:border-huduri-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-huduri-500/20" />
         </div>
 
         <div>
@@ -1097,12 +1097,14 @@
       </div>
     `;
 
-    // بيانات التحقق من هوية المسؤول للوحة التحكم
+    // قائمة المصرح لهم بالدخول إلى لوحة المسؤول (المسؤول + مدير المدرسة)
     const ADMIN_AUTH_KEY = 'huduri_admin_auth';
-    const ADMIN_REQUIRED_NAME = 'عمر ابا الخيل';
-    const ADMIN_REQUIRED_ID = '1092296175';
+    const AUTHORIZED_ADMINS = [
+      { name: 'عمر ابا الخيل', id: '1092296175', displayTitle: 'الأستاذ عمر أبا الخيل' },
+      { name: 'عبدالله الشهري', id: '1017791581', displayTitle: 'المدير د/ عبدالله الشهري' },
+    ];
 
-    // تطبيع مرن لاسم المسؤول (لتوحيد الهمزات والمسافات عند الكتابة)
+    // تطبيع مرن للاسم (لتوحيد الهمزات والمسافات عند الكتابة)
     function normalizeAdminName(str) {
       return normalizeArabic(str || '')
         .replace(/[أإآ]/g, 'ا')
@@ -1120,15 +1122,17 @@
       const idInput = normalizeDigits(document.getElementById('adminIdInput')?.value || '').replace(/\D/g, '');
       const errBox = document.getElementById('adminLoginError');
 
-      const nameOk = normalizeAdminName(nameInput) === normalizeAdminName(ADMIN_REQUIRED_NAME);
-      const idOk = idInput === ADMIN_REQUIRED_ID;
+      const normInput = normalizeAdminName(nameInput);
+      const matchedAdmin = AUTHORIZED_ADMINS.find(
+        (admin) => normalizeAdminName(admin.name) === normInput && admin.id === idInput
+      );
 
-      if (nameOk && idOk) {
+      if (matchedAdmin) {
         sessionStorage.setItem(ADMIN_AUTH_KEY, '1');
         if (errBox) errBox.classList.add('hidden');
         document.documentElement.classList.remove('admin-locked');
         renderAll();
-        showToast('مرحباً بك أستاذ عمر أبا الخيل، تم تسجيل الدخول بنجاح.', 'success');
+        showToast(`مرحباً بك ${matchedAdmin.displayTitle}، تم تسجيل الدخول بنجاح.`, 'success');
       } else {
         if (errBox) errBox.classList.remove('hidden');
       }
