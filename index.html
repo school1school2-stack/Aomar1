@@ -3183,13 +3183,25 @@
       saveState(); closeModal('addTeacherModal'); renderAll(); showToast(`تمت إضافة «${name}».`, 'success');
     }
 
+    async function deleteDayFromCloud(dayKey) {
+      if (!firestoreDaysCol || !dayKey) return;
+      try {
+        await firestoreDaysCol.doc(dayKey).delete();
+      } catch (e) {
+        console.warn('Firestore delete day error:', e);
+      }
+    }
+
     function confirmDeleteCurrentDay() {
       const day = state.days[state.activeDayKey]; if (!day) return;
-      showConfirm('حذف اليوم من الأرشيف', `هل أنت متأكد من حذف بيانات «${day.label}»؟`, () => {
-        delete state.days[state.activeDayKey];
+      const deletedKey = state.activeDayKey;
+      showConfirm('حذف اليوم من الأرشيف', `هل أنت متأكد من حذف بيانات «${day.label}»؟`, async () => {
+        delete state.days[deletedKey];
         if (!Object.keys(state.days).length) { const s = buildDefaultThursdaySample(); state.days[s.dayKey] = s; }
         state.activeDayKey = Object.keys(state.days).sort().reverse()[0];
-        saveState(); renderAll(); showToast('تم حذف اليوم.', 'success');
+        saveState(); renderAll();
+        await deleteDayFromCloud(deletedKey);
+        showToast('تم حذف اليوم ومزامنة الحذف من السحابة.', 'success');
       });
     }
 
