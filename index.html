@@ -5335,8 +5335,27 @@ function renderEAAdmin(){
  for(const r of shown){
   const card=document.createElement('article');card.className='rounded-xl border border-slate-200 bg-white p-3 space-y-2';
   card.innerHTML='<div class="flex justify-between gap-2"><strong>'+EA.esc(r.teacherName)+'</strong><span class="text-xs font-bold text-violet-800">'+(r.status==='completed'?'مكتملة':'بانتظار الإفادة')+'</span></div><p class="text-xs text-slate-600">أُرسلت: '+EA.esc(EA.ts(r.createdAt))+'</p>'+EA.table(r)+(r.status==='completed'?'<div class="rounded-lg bg-emerald-50 p-3 text-sm"><strong>إفادة المعلم:</strong><p style="white-space:pre-wrap;overflow-wrap:anywhere">'+EA.esc(r.response)+'</p><small>وقت الحفظ: '+EA.esc(EA.ts(r.respondedAt))+'</small></div>':'');
-  const b=document.createElement('button');b.type='button';b.className='rounded-lg bg-violet-700 px-3 py-2 text-xs text-white font-bold';b.textContent='فتح المساءلة ومعاينتها';b.onclick=()=>{const f=eaAdminEl('accountabilityFormFrame');if(typeof f?.contentWindow?.loadElectronicAccountability==='function'){f.contentWindow.loadElectronicAccountability(r);closeEAAdmin();}else eaAdminStatus('انتظر تحميل النموذج ثم أعد المحاولة.');};card.append(b);eaAdminEl('eaAdminList').append(card);
+  const b=document.createElement('button');b.type='button';b.className='rounded-lg bg-violet-700 px-3 py-2 text-xs text-white font-bold';b.textContent='فتح المساءلة ومعاينتها';b.onclick=()=>{const f=eaAdminEl('accountabilityFormFrame');if(typeof f?.contentWindow?.loadElectronicAccountability==='function'){f.contentWindow.loadElectronicAccountability(r);closeEAAdmin();}else eaAdminStatus('انتظر تحميل النموذج ثم أعد المحاولة.');};card.append(b);
+  const del=document.createElement('button');del.type='button';del.className='rounded-lg border border-red-200 bg-red-50 px-3 py-2 mr-2 text-xs font-bold text-red-700 disabled:opacity-50';del.textContent='🗑 حذف المساءلة';del.onclick=()=>deleteEAAdminRecord(r,del);card.append(del);eaAdminEl('eaAdminList').append(card);
  }
+}
+const eaDeleteBusy=new Set();
+async function deleteEAAdminRecord(r,button){
+ if(!eaAdminAllowed()||!r?.key||eaDeleteBusy.has(r.key))return;
+ if(!confirm('هل تريد حذف مساءلة '+r.teacherName+' نهائياً من سجلات المسؤول والمعلم؟'+(r.status==='completed'?' ستُحذف الإفادة المحفوظة أيضاً.':'')+' لا يمكن التراجع عن الحذف.'))return;
+ eaDeleteBusy.add(r.key);button.disabled=true;
+ try{
+  await EA.role('admin');
+  const db=EA.db(),ref=db.collection(EA.COL).doc(r.key);
+  await db.runTransaction(async tx=>{
+   const snap=await tx.get(ref);
+   if(!snap.exists)return;
+   if(snap.data().status!==r.status)throw new Error('تغيرت حالة المساءلة. راجعها مجدداً قبل الحذف.');
+   tx.delete(ref);
+  });
+  eaAdminStatus('تم حذف المساءلة من سجلات المسؤول والمعلم.');
+ }catch(e){eaAdminStatus('تعذر حذف المساءلة: '+EA.err(e));}
+ finally{eaDeleteBusy.delete(r.key);button.disabled=false;}
 }
 async function sendElectronicAccountability(){
  if(!eaAdminAllowed()||eaSendBusy)return;
