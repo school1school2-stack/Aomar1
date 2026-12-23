@@ -1261,31 +1261,39 @@
             .teacher-excuse-writing-area { break-inside: avoid; page-break-inside: avoid; }
         }
 
-        /* Prevent date/day text from crossing column boundaries in preview and print. */
+        /* Stable columns and two dates on one line, Gregorian on the right. */
         #violationsTable { width: 100%; table-layout: fixed; }
         #violationsTable thead th:nth-child(1) { width: 16% !important; }
-        #violationsTable thead th:nth-child(2) { width: 30% !important; }
-        #violationsTable thead th:nth-child(3), #violationsTable thead th:nth-child(4) { width: 16% !important; }
-        #violationsTable thead th:nth-child(5) { width: 17% !important; }
+        #violationsTable thead th:nth-child(2) { width: 37% !important; }
+        #violationsTable thead th:nth-child(3), #violationsTable thead th:nth-child(4) { width: 14% !important; }
+        #violationsTable thead th:nth-child(5) { width: 14% !important; }
         #violationsTable thead th:nth-child(6) { width: 5% !important; }
         #violationsTable th, #violationsTable td { box-sizing: border-box; min-width: 0; overflow-wrap: anywhere; }
         #violationsTable .table-input { box-sizing: border-box; display: block; width: 100%; max-width: 100%; min-width: 0; }
         #violationsTable .accountability-day { font-size: 11px; padding-inline: 1px !important; }
         #violationsTable .accountability-date-caption { font-size: 9px; font-weight: normal; }
         #violationsTable .accountability-date-cell { padding: 0 !important; }
-        #violationsTable .accountability-date-pair { display: flex; flex-direction: column; width: 100%; padding: 1px 2px; box-sizing: border-box; }
-        #violationsTable .accountability-date-pair label { display: flex; align-items: center; justify-content: center; gap: 2px; min-width: 0; font-size: 10px; line-height: 14px; }
-        #violationsTable .accountability-date-pair .table-input { flex: 1; font-size: 11px; height: 14px !important; line-height: 14px !important; padding: 0 !important; text-align: center; font-variant-numeric: tabular-nums; }
-        #violationsTable .accountability-date-pair span { flex: 0 0 13px; text-align: center; }
+        #violationsTable .accountability-date-pair { display: flex; flex-direction: row; direction: rtl; flex-wrap: nowrap; align-items: center; justify-content: center; gap: 6px; width: 100%; padding: 1px 2px; box-sizing: border-box; }
+        #violationsTable .accountability-date-pair label { display: block; flex: 1 1 0; min-width: 0; max-width: 88px; }
+        #violationsTable .accountability-date-pair .table-input { font-size: 11px; height: 23px !important; line-height: 21px !important; padding: 0 !important; text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
         .compact-eight #violationsTable .accountability-date-pair { padding-block: 0; }
-        .compact-eight #violationsTable .accountability-date-pair label, .compact-eight #violationsTable .accountability-date-pair .table-input { height: 11px !important; line-height: 11px !important; font-size: 10px; }
+        .compact-eight #violationsTable .accountability-date-pair .table-input { height: 19px !important; line-height: 17px !important; font-size: 11px; }
+        @media screen and (max-width: 500px) {
+            #violationsTable thead th:nth-child(1) { width: 15% !important; }
+            #violationsTable thead th:nth-child(2) { width: 43% !important; }
+            #violationsTable thead th:nth-child(3), #violationsTable thead th:nth-child(4) { width: 11% !important; }
+            #violationsTable thead th:nth-child(5) { width: 15% !important; }
+            #violationsTable thead th:nth-child(6) { width: 5% !important; }
+            #violationsTable .accountability-date-pair { gap: 3px; padding-inline: 1px; }
+            #violationsTable .accountability-date-pair .table-input, .compact-eight #violationsTable .accountability-date-pair .table-input { font-size: 10px; }
+        }
         @media print {
-            #violationsTable thead th:nth-child(1) { width: 17% !important; }
-            #violationsTable thead th:nth-child(2) { width: 31% !important; }
-            #violationsTable thead th:nth-child(3), #violationsTable thead th:nth-child(4) { width: 17% !important; }
-            #violationsTable thead th:nth-child(5) { width: 18% !important; }
+            #violationsTable thead th:nth-child(1) { width: 16% !important; }
+            #violationsTable thead th:nth-child(2) { width: 35% !important; }
+            #violationsTable thead th:nth-child(3), #violationsTable thead th:nth-child(4) { width: 16% !important; }
+            #violationsTable thead th:nth-child(5) { width: 17% !important; }
             #violationsTable thead th:nth-child(6) { display: none !important; width: 0 !important; }
-            #violationsTable .accountability-date-pair .table-input { font-weight: normal; }
+            #violationsTable .accountability-date-pair .table-input { font-size: 11px; font-weight: normal; }
         }
     &lt;/style&gt;
 &lt;/head&gt;
@@ -1537,8 +1545,8 @@
                     &lt;tr&gt;
                         &lt;td class=&quot;py-0 accountability-day-cell&quot;&gt;&lt;input type=&quot;text&quot; class=&quot;table-input accountability-day&quot; aria-label=&quot;اسم اليوم&quot;&gt;&lt;/td&gt;
                         &lt;td class=&quot;py-0 accountability-date-cell&quot;&gt;&lt;div class=&quot;accountability-date-pair&quot;&gt;
-                    &lt;label dir=&quot;ltr&quot;&gt;&lt;input type=&quot;text&quot; dir=&quot;ltr&quot; class=&quot;table-input accountability-greg&quot; aria-label=&quot;التاريخ الميلادي&quot; value=&quot;&quot; onchange=&quot;updateManualAccountabilityDate(this)&quot;&gt;&lt;span&gt;م&lt;/span&gt;&lt;/label&gt;
-                    &lt;label dir=&quot;ltr&quot;&gt;&lt;input type=&quot;text&quot; dir=&quot;ltr&quot; class=&quot;table-input accountability-hijri&quot; aria-label=&quot;التاريخ الهجري&quot; value=&quot;&quot;&gt;&lt;span&gt;هـ&lt;/span&gt;&lt;/label&gt;
+                    &lt;label dir=&quot;ltr&quot;&gt;&lt;input type=&quot;text&quot; dir=&quot;ltr&quot; class=&quot;table-input accountability-greg&quot; aria-label=&quot;التاريخ الميلادي&quot; value=&quot;&quot; onchange=&quot;updateManualAccountabilityDate(this)&quot;&gt;&lt;/label&gt;
+                    &lt;label dir=&quot;ltr&quot;&gt;&lt;input type=&quot;text&quot; dir=&quot;ltr&quot; class=&quot;table-input accountability-hijri&quot; aria-label=&quot;التاريخ الهجري&quot; value=&quot;&quot;&gt;&lt;/label&gt;
                 &lt;/div&gt;&lt;/td&gt;
                         &lt;td class=&quot;py-0&quot;&gt;&lt;input type=&quot;number&quot; min=&quot;0&quot; class=&quot;table-input py-1 late-min&quot; placeholder=&quot;&quot; oninput=&quot;calculateTotals()&quot;&gt;&lt;/td&gt;
                         &lt;td class=&quot;py-0&quot;&gt;&lt;input type=&quot;number&quot; min=&quot;0&quot; class=&quot;table-input py-1 early-min&quot; placeholder=&quot;&quot; oninput=&quot;calculateTotals()&quot;&gt;&lt;/td&gt;
@@ -1553,8 +1561,8 @@
                     &lt;tr&gt;
                         &lt;td class=&quot;py-0 accountability-day-cell&quot;&gt;&lt;input type=&quot;text&quot; class=&quot;table-input accountability-day&quot; aria-label=&quot;اسم اليوم&quot;&gt;&lt;/td&gt;
                         &lt;td class=&quot;py-0 accountability-date-cell&quot;&gt;&lt;div class=&quot;accountability-date-pair&quot;&gt;
-                    &lt;label dir=&quot;ltr&quot;&gt;&lt;input type=&quot;text&quot; dir=&quot;ltr&quot; class=&quot;table-input accountability-greg&quot; aria-label=&quot;التاريخ الميلادي&quot; value=&quot;&quot; onchange=&quot;updateManualAccountabilityDate(this)&quot;&gt;&lt;span&gt;م&lt;/span&gt;&lt;/label&gt;
-                    &lt;label dir=&quot;ltr&quot;&gt;&lt;input type=&quot;text&quot; dir=&quot;ltr&quot; class=&quot;table-input accountability-hijri&quot; aria-label=&quot;التاريخ الهجري&quot; value=&quot;&quot;&gt;&lt;span&gt;هـ&lt;/span&gt;&lt;/label&gt;
+                    &lt;label dir=&quot;ltr&quot;&gt;&lt;input type=&quot;text&quot; dir=&quot;ltr&quot; class=&quot;table-input accountability-greg&quot; aria-label=&quot;التاريخ الميلادي&quot; value=&quot;&quot; onchange=&quot;updateManualAccountabilityDate(this)&quot;&gt;&lt;/label&gt;
+                    &lt;label dir=&quot;ltr&quot;&gt;&lt;input type=&quot;text&quot; dir=&quot;ltr&quot; class=&quot;table-input accountability-hijri&quot; aria-label=&quot;التاريخ الهجري&quot; value=&quot;&quot;&gt;&lt;/label&gt;
                 &lt;/div&gt;&lt;/td&gt;
                         &lt;td class=&quot;py-0&quot;&gt;&lt;input type=&quot;number&quot; min=&quot;0&quot; class=&quot;table-input py-1 late-min&quot; placeholder=&quot;&quot; oninput=&quot;calculateTotals()&quot;&gt;&lt;/td&gt;
                         &lt;td class=&quot;py-0&quot;&gt;&lt;input type=&quot;number&quot; min=&quot;0&quot; class=&quot;table-input py-1 early-min&quot; placeholder=&quot;&quot; oninput=&quot;calculateTotals()&quot;&gt;&lt;/td&gt;
@@ -1565,8 +1573,8 @@
                     &lt;tr&gt;
                         &lt;td class=&quot;py-0 accountability-day-cell&quot;&gt;&lt;input type=&quot;text&quot; class=&quot;table-input accountability-day&quot; aria-label=&quot;اسم اليوم&quot;&gt;&lt;/td&gt;
                         &lt;td class=&quot;py-0 accountability-date-cell&quot;&gt;&lt;div class=&quot;accountability-date-pair&quot;&gt;
-                    &lt;label dir=&quot;ltr&quot;&gt;&lt;input type=&quot;text&quot; dir=&quot;ltr&quot; class=&quot;table-input accountability-greg&quot; aria-label=&quot;التاريخ الميلادي&quot; value=&quot;&quot; onchange=&quot;updateManualAccountabilityDate(this)&quot;&gt;&lt;span&gt;م&lt;/span&gt;&lt;/label&gt;
-                    &lt;label dir=&quot;ltr&quot;&gt;&lt;input type=&quot;text&quot; dir=&quot;ltr&quot; class=&quot;table-input accountability-hijri&quot; aria-label=&quot;التاريخ الهجري&quot; value=&quot;&quot;&gt;&lt;span&gt;هـ&lt;/span&gt;&lt;/label&gt;
+                    &lt;label dir=&quot;ltr&quot;&gt;&lt;input type=&quot;text&quot; dir=&quot;ltr&quot; class=&quot;table-input accountability-greg&quot; aria-label=&quot;التاريخ الميلادي&quot; value=&quot;&quot; onchange=&quot;updateManualAccountabilityDate(this)&quot;&gt;&lt;/label&gt;
+                    &lt;label dir=&quot;ltr&quot;&gt;&lt;input type=&quot;text&quot; dir=&quot;ltr&quot; class=&quot;table-input accountability-hijri&quot; aria-label=&quot;التاريخ الهجري&quot; value=&quot;&quot;&gt;&lt;/label&gt;
                 &lt;/div&gt;&lt;/td&gt;
                         &lt;td class=&quot;py-0&quot;&gt;&lt;input type=&quot;number&quot; min=&quot;0&quot; class=&quot;table-input py-1 late-min&quot; placeholder=&quot;&quot; oninput=&quot;calculateTotals()&quot;&gt;&lt;/td&gt;
                         &lt;td class=&quot;py-0&quot;&gt;&lt;input type=&quot;number&quot; min=&quot;0&quot; class=&quot;table-input py-1 early-min&quot; placeholder=&quot;&quot; oninput=&quot;calculateTotals()&quot;&gt;&lt;/td&gt;
@@ -1577,8 +1585,8 @@
                     &lt;tr&gt;
                         &lt;td class=&quot;py-0 accountability-day-cell&quot;&gt;&lt;input type=&quot;text&quot; class=&quot;table-input accountability-day&quot; aria-label=&quot;اسم اليوم&quot;&gt;&lt;/td&gt;
                         &lt;td class=&quot;py-0 accountability-date-cell&quot;&gt;&lt;div class=&quot;accountability-date-pair&quot;&gt;
-                    &lt;label dir=&quot;ltr&quot;&gt;&lt;input type=&quot;text&quot; dir=&quot;ltr&quot; class=&quot;table-input accountability-greg&quot; aria-label=&quot;التاريخ الميلادي&quot; value=&quot;&quot; onchange=&quot;updateManualAccountabilityDate(this)&quot;&gt;&lt;span&gt;م&lt;/span&gt;&lt;/label&gt;
-                    &lt;label dir=&quot;ltr&quot;&gt;&lt;input type=&quot;text&quot; dir=&quot;ltr&quot; class=&quot;table-input accountability-hijri&quot; aria-label=&quot;التاريخ الهجري&quot; value=&quot;&quot;&gt;&lt;span&gt;هـ&lt;/span&gt;&lt;/label&gt;
+                    &lt;label dir=&quot;ltr&quot;&gt;&lt;input type=&quot;text&quot; dir=&quot;ltr&quot; class=&quot;table-input accountability-greg&quot; aria-label=&quot;التاريخ الميلادي&quot; value=&quot;&quot; onchange=&quot;updateManualAccountabilityDate(this)&quot;&gt;&lt;/label&gt;
+                    &lt;label dir=&quot;ltr&quot;&gt;&lt;input type=&quot;text&quot; dir=&quot;ltr&quot; class=&quot;table-input accountability-hijri&quot; aria-label=&quot;التاريخ الهجري&quot; value=&quot;&quot;&gt;&lt;/label&gt;
                 &lt;/div&gt;&lt;/td&gt;
                         &lt;td class=&quot;py-0&quot;&gt;&lt;input type=&quot;number&quot; min=&quot;0&quot; class=&quot;table-input py-1 late-min&quot; placeholder=&quot;&quot; oninput=&quot;calculateTotals()&quot;&gt;&lt;/td&gt;
                         &lt;td class=&quot;py-0&quot;&gt;&lt;input type=&quot;number&quot; min=&quot;0&quot; class=&quot;table-input py-1 early-min&quot; placeholder=&quot;&quot; oninput=&quot;calculateTotals()&quot;&gt;&lt;/td&gt;
@@ -1589,8 +1597,8 @@
                     &lt;tr&gt;
                         &lt;td class=&quot;py-0 accountability-day-cell&quot;&gt;&lt;input type=&quot;text&quot; class=&quot;table-input accountability-day&quot; aria-label=&quot;اسم اليوم&quot;&gt;&lt;/td&gt;
                         &lt;td class=&quot;py-0 accountability-date-cell&quot;&gt;&lt;div class=&quot;accountability-date-pair&quot;&gt;
-                    &lt;label dir=&quot;ltr&quot;&gt;&lt;input type=&quot;text&quot; dir=&quot;ltr&quot; class=&quot;table-input accountability-greg&quot; aria-label=&quot;التاريخ الميلادي&quot; value=&quot;&quot; onchange=&quot;updateManualAccountabilityDate(this)&quot;&gt;&lt;span&gt;م&lt;/span&gt;&lt;/label&gt;
-                    &lt;label dir=&quot;ltr&quot;&gt;&lt;input type=&quot;text&quot; dir=&quot;ltr&quot; class=&quot;table-input accountability-hijri&quot; aria-label=&quot;التاريخ الهجري&quot; value=&quot;&quot;&gt;&lt;span&gt;هـ&lt;/span&gt;&lt;/label&gt;
+                    &lt;label dir=&quot;ltr&quot;&gt;&lt;input type=&quot;text&quot; dir=&quot;ltr&quot; class=&quot;table-input accountability-greg&quot; aria-label=&quot;التاريخ الميلادي&quot; value=&quot;&quot; onchange=&quot;updateManualAccountabilityDate(this)&quot;&gt;&lt;/label&gt;
+                    &lt;label dir=&quot;ltr&quot;&gt;&lt;input type=&quot;text&quot; dir=&quot;ltr&quot; class=&quot;table-input accountability-hijri&quot; aria-label=&quot;التاريخ الهجري&quot; value=&quot;&quot;&gt;&lt;/label&gt;
                 &lt;/div&gt;&lt;/td&gt;
                         &lt;td class=&quot;py-0&quot;&gt;&lt;input type=&quot;number&quot; min=&quot;0&quot; class=&quot;table-input py-1 late-min&quot; placeholder=&quot;&quot; oninput=&quot;calculateTotals()&quot;&gt;&lt;/td&gt;
                         &lt;td class=&quot;py-0&quot;&gt;&lt;input type=&quot;number&quot; min=&quot;0&quot; class=&quot;table-input py-1 early-min&quot; placeholder=&quot;&quot; oninput=&quot;calculateTotals()&quot;&gt;&lt;/td&gt;
@@ -1601,8 +1609,8 @@
                     &lt;tr&gt;
                         &lt;td class=&quot;py-0 accountability-day-cell&quot;&gt;&lt;input type=&quot;text&quot; class=&quot;table-input accountability-day&quot; aria-label=&quot;اسم اليوم&quot;&gt;&lt;/td&gt;
                         &lt;td class=&quot;py-0 accountability-date-cell&quot;&gt;&lt;div class=&quot;accountability-date-pair&quot;&gt;
-                    &lt;label dir=&quot;ltr&quot;&gt;&lt;input type=&quot;text&quot; dir=&quot;ltr&quot; class=&quot;table-input accountability-greg&quot; aria-label=&quot;التاريخ الميلادي&quot; value=&quot;&quot; onchange=&quot;updateManualAccountabilityDate(this)&quot;&gt;&lt;span&gt;م&lt;/span&gt;&lt;/label&gt;
-                    &lt;label dir=&quot;ltr&quot;&gt;&lt;input type=&quot;text&quot; dir=&quot;ltr&quot; class=&quot;table-input accountability-hijri&quot; aria-label=&quot;التاريخ الهجري&quot; value=&quot;&quot;&gt;&lt;span&gt;هـ&lt;/span&gt;&lt;/label&gt;
+                    &lt;label dir=&quot;ltr&quot;&gt;&lt;input type=&quot;text&quot; dir=&quot;ltr&quot; class=&quot;table-input accountability-greg&quot; aria-label=&quot;التاريخ الميلادي&quot; value=&quot;&quot; onchange=&quot;updateManualAccountabilityDate(this)&quot;&gt;&lt;/label&gt;
+                    &lt;label dir=&quot;ltr&quot;&gt;&lt;input type=&quot;text&quot; dir=&quot;ltr&quot; class=&quot;table-input accountability-hijri&quot; aria-label=&quot;التاريخ الهجري&quot; value=&quot;&quot;&gt;&lt;/label&gt;
                 &lt;/div&gt;&lt;/td&gt;
                         &lt;td class=&quot;py-0&quot;&gt;&lt;input type=&quot;number&quot; min=&quot;0&quot; class=&quot;table-input py-1 late-min&quot; placeholder=&quot;&quot; oninput=&quot;calculateTotals()&quot;&gt;&lt;/td&gt;
                         &lt;td class=&quot;py-0&quot;&gt;&lt;input type=&quot;number&quot; min=&quot;0&quot; class=&quot;table-input py-1 early-min&quot; placeholder=&quot;&quot; oninput=&quot;calculateTotals()&quot;&gt;&lt;/td&gt;
@@ -1763,8 +1771,8 @@
             tr.innerHTML = `
                 &lt;td class=&quot;py-0.5 accountability-day-cell&quot;&gt;&lt;input type=&quot;text&quot; class=&quot;table-input accountability-day&quot; aria-label=&quot;اسم اليوم&quot;&gt;&lt;/td&gt;
                 &lt;td class=&quot;py-0.5 accountability-date-cell&quot;&gt;&lt;div class=&quot;accountability-date-pair&quot;&gt;
-                    &lt;label dir=&quot;ltr&quot;&gt;&lt;input type=&quot;text&quot; dir=&quot;ltr&quot; class=&quot;table-input accountability-greg&quot; aria-label=&quot;التاريخ الميلادي&quot; value=&quot;&quot; onchange=&quot;updateManualAccountabilityDate(this)&quot;&gt;&lt;span&gt;م&lt;/span&gt;&lt;/label&gt;
-                    &lt;label dir=&quot;ltr&quot;&gt;&lt;input type=&quot;text&quot; dir=&quot;ltr&quot; class=&quot;table-input accountability-hijri&quot; aria-label=&quot;التاريخ الهجري&quot; value=&quot;&quot;&gt;&lt;span&gt;هـ&lt;/span&gt;&lt;/label&gt;
+                    &lt;label dir=&quot;ltr&quot;&gt;&lt;input type=&quot;text&quot; dir=&quot;ltr&quot; class=&quot;table-input accountability-greg&quot; aria-label=&quot;التاريخ الميلادي&quot; value=&quot;&quot; onchange=&quot;updateManualAccountabilityDate(this)&quot;&gt;&lt;/label&gt;
+                    &lt;label dir=&quot;ltr&quot;&gt;&lt;input type=&quot;text&quot; dir=&quot;ltr&quot; class=&quot;table-input accountability-hijri&quot; aria-label=&quot;التاريخ الهجري&quot; value=&quot;&quot;&gt;&lt;/label&gt;
                 &lt;/div&gt;&lt;/td&gt;
                 &lt;td class=&quot;py-0.5&quot;&gt;&lt;input type=&quot;number&quot; min=&quot;0&quot; class=&quot;table-input late-min&quot; placeholder=&quot;&quot; oninput=&quot;calculateTotals()&quot;&gt;&lt;/td&gt;
                 &lt;td class=&quot;py-0.5&quot;&gt;&lt;input type=&quot;number&quot; min=&quot;0&quot; class=&quot;table-input early-min&quot; placeholder=&quot;&quot; oninput=&quot;calculateTotals()&quot;&gt;&lt;/td&gt;
@@ -1978,8 +1986,8 @@
                 tr.innerHTML = `
                     &lt;td class=&quot;py-0.5 accountability-day-cell&quot;&gt;&lt;input type=&quot;text&quot; class=&quot;table-input accountability-day&quot; aria-label=&quot;اسم اليوم&quot; value=&quot;${escapeAccountabilityText(dateParts.day)}&quot; readonly&gt;&lt;/td&gt;
                     &lt;td class=&quot;py-0.5 accountability-date-cell&quot;&gt;&lt;div class=&quot;accountability-date-pair&quot;&gt;
-                    &lt;label dir=&quot;ltr&quot;&gt;&lt;input type=&quot;text&quot; dir=&quot;ltr&quot; class=&quot;table-input accountability-greg&quot; aria-label=&quot;التاريخ الميلادي&quot; value=&quot;${escapeAccountabilityText(dateParts.greg)}&quot; readonly&gt;&lt;span&gt;م&lt;/span&gt;&lt;/label&gt;
-                    &lt;label dir=&quot;ltr&quot;&gt;&lt;input type=&quot;text&quot; dir=&quot;ltr&quot; class=&quot;table-input accountability-hijri&quot; aria-label=&quot;التاريخ الهجري&quot; value=&quot;${escapeAccountabilityText(dateParts.hijri)}&quot; readonly&gt;&lt;span&gt;هـ&lt;/span&gt;&lt;/label&gt;
+                    &lt;label dir=&quot;ltr&quot;&gt;&lt;input type=&quot;text&quot; dir=&quot;ltr&quot; class=&quot;table-input accountability-greg&quot; aria-label=&quot;التاريخ الميلادي&quot; value=&quot;${escapeAccountabilityText(dateParts.greg)}&quot; readonly&gt;&lt;/label&gt;
+                    &lt;label dir=&quot;ltr&quot;&gt;&lt;input type=&quot;text&quot; dir=&quot;ltr&quot; class=&quot;table-input accountability-hijri&quot; aria-label=&quot;التاريخ الهجري&quot; value=&quot;${escapeAccountabilityText(dateParts.hijri)}&quot; readonly&gt;&lt;/label&gt;
                 &lt;/div&gt;&lt;/td&gt;
                     &lt;td class=&quot;py-0.5&quot;&gt;&lt;input type=&quot;number&quot; min=&quot;0&quot; class=&quot;table-input late-min&quot; value=&quot;${Number(h.lateMin) || 0}&quot; oninput=&quot;calculateTotals()&quot;&gt;&lt;/td&gt;
                     &lt;td class=&quot;py-0.5&quot;&gt;&lt;input type=&quot;number&quot; min=&quot;0&quot; class=&quot;table-input early-min&quot; value=&quot;${Number(h.earlyMin) || 0}&quot; oninput=&quot;calculateTotals()&quot;&gt;&lt;/td&gt;
