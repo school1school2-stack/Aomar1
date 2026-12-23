@@ -219,6 +219,8 @@
             📄 استيراد PDF
           </button>
           <button type="button" onclick="openAttendanceMatrix()" class="inline-flex items-center gap-1.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 px-3.5 py-2 text-xs font-bold text-white shadow-sm ring-1 ring-white/15 transition cursor-pointer">▦ مصفوفة الحضور</button>
+          <button id="teacherPortalCopyBtn" type="button" onclick="copyTeacherPortalUrl()" title="نسخ رابط بوابة المعلم لإرساله للمعلمين" class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 px-3.5 py-2 text-xs font-bold text-white shadow-sm ring-1 ring-white/15 transition cursor-pointer">🔗 بوابة المعلم</button>
+          <a id="masfofaQuickLink" href="https://school1school2-stack.github.io/Masfofa/" target="_blank" rel="noopener noreferrer" title="فتح موقع تحويل ملف PDF مصفوف" class="inline-flex items-center gap-1.5 rounded-xl bg-teal-500 hover:bg-teal-400 px-3.5 py-2 text-xs font-bold text-white shadow-sm ring-1 ring-white/15 transition cursor-pointer">📑 تحويل ملف PDF مصفوف</a>
           <button onclick="openSettingsModal()" class="inline-flex items-center gap-1.5 rounded-xl bg-white/15 hover:bg-white/25 px-3 py-2 text-xs font-bold text-white ring-1 ring-white/20 transition cursor-pointer">
             ⚙️ الإعدادات
           </button>
@@ -249,8 +251,8 @@
           <button onclick="openAddTeacherModal()" class="rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-3 py-1.5 text-xs font-bold text-emerald-800 transition cursor-pointer">
             ➕ إضافة معلم
           </button>
-          <button id="restoreHiddenBtn" onclick="restoreHiddenTeachers()" class="hidden rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 px-3 py-1.5 text-xs font-bold text-slate-700 transition cursor-pointer">
-            👁️ إظهار المحجوبين (<span id="hiddenCountBadge">0</span>)
+          <button id="restoreHiddenBtn" onclick="openHiddenTeachers()" class="rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 px-3 py-1.5 text-xs font-bold text-slate-700 transition cursor-pointer">
+            👁️ المعلمون المحجوبون (<span id="hiddenCountBadge">0</span>)
           </button>
           <button onclick="confirmDeleteCurrentDay()" class="rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 px-3 py-1.5 text-xs font-bold text-rose-700 transition cursor-pointer">
             🗑️ حذف اليوم
@@ -764,12 +766,32 @@
   </div>
 
   <!-- ========================= نافذة بطاقة المعلم التفصيلية ========================= -->
+  <div id="hiddenTeachersModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-3 sm:p-5 no-print">
+    <section role="dialog" aria-modal="true" aria-labelledby="hiddenTeachersTitle" class="w-full max-w-4xl max-h-[92vh] flex flex-col rounded-3xl bg-white shadow-2xl overflow-hidden">
+      <header class="huduri-header-gradient px-5 py-4 text-white flex items-center justify-between gap-3">
+        <div><h2 id="hiddenTeachersTitle" class="text-base sm:text-lg font-bold">المعلمون المحجوبون</h2><p class="text-xs text-emerald-100 mt-1">استعرض سجلاتهم دون إعادتهم إلى الإحصائيات والتقارير.</p></div>
+        <button type="button" onclick="closeModal('hiddenTeachersModal')" class="rounded-xl bg-white/15 hover:bg-white/25 p-2" aria-label="إغلاق">✕</button>
+      </header>
+      <div class="p-4 border-b border-slate-200 flex flex-wrap items-center gap-2">
+        <input id="hiddenTeacherSearch" type="search" oninput="renderHiddenTeachers()" placeholder="ابحث باسم المعلم أو تخصصه" aria-label="البحث عن معلم محجوب" class="flex-1 min-w-[180px] rounded-xl border border-slate-300 p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
+        <span id="hiddenTeachersSummary" class="text-xs font-bold text-slate-600" aria-live="polite"></span>
+      </div>
+      <div id="hiddenTeachersList" class="flex-1 overflow-y-auto p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 content-start"></div>
+      <footer class="border-t border-slate-200 p-4 flex flex-wrap items-center justify-between gap-2">
+        <button id="restoreAllHiddenBtn" type="button" onclick="restoreHiddenTeachers()" class="rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 px-4 py-2 text-xs font-bold disabled:opacity-40 disabled:cursor-not-allowed">إلغاء حجب الجميع</button>
+        <button type="button" onclick="closeModal('hiddenTeachersModal')" class="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold">إغلاق</button>
+      </footer>
+    </section>
+  </div>
+
   <div id="detailModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-3 sm:p-5 no-print">
     <div class="w-full max-w-3xl max-h-[92vh] flex flex-col rounded-3xl bg-white shadow-2xl overflow-hidden animate-fade-slide">
       <div class="huduri-header-gradient px-5 py-4 text-white flex items-center justify-between">
         <div>
           <h2 id="detailTeacherName" class="text-base sm:text-lg font-bold">بطاقة المعلم التفصيلية</h2>
+          <button id="detailTeacherSpecialty" type="button" class="block text-right text-xs font-semibold text-emerald-100 hover:underline mb-1"></button>
           <p id="detailTeacherMeta" class="text-xs text-emerald-100"></p>
+          <p id="detailHiddenNotice" class="hidden mt-1 text-xs font-bold text-amber-100">محجوب — استعراض فقط، خارج الإحصائيات والتقارير</p>
         </div>
         <button onclick="closeModal('detailModal')" class="rounded-xl bg-white/15 hover:bg-white/25 p-2 cursor-pointer">
           <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
@@ -791,6 +813,7 @@
             🖨️ طباعة الإفادة
           </button>
         </div>
+        <button id="backToHiddenTeachersBtn" type="button" onclick="closeModal('detailModal');openHiddenTeachers(true)" class="hidden rounded-xl bg-huduri-700 text-white px-4 py-2 text-xs font-bold">العودة إلى المحجوبين</button>
         <button onclick="closeModal('detailModal')" class="rounded-xl border border-slate-300 bg-white hover:bg-slate-100 px-4 py-2 text-xs font-bold text-slate-700 cursor-pointer">إغلاق</button>
       </div>
     </div>
@@ -802,6 +825,7 @@
       <div class="mx-auto max-w-4xl px-4 py-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 id="pubTeacherName" class="text-base sm:text-lg font-bold">تقرير المعلم</h1>
+          <p id="pubTeacherSpecialty" class="text-sm font-semibold text-emerald-100 hidden"></p>
           <p id="pubTeacherMeta" class="text-xs text-emerald-100 mt-0.5"></p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
@@ -2126,6 +2150,7 @@ THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
             document.getElementById(&#x27;teacherName&#x27;).value = teacher.name || &#x27;&#x27;;
             syncTeacherName(teacher.name || &#x27;&#x27;);
             document.getElementById(&#x27;teacherCivilId&#x27;).value = teacher.id || &#x27;&#x27;;
+            if (infoRow) infoRow.querySelectorAll(&#x27;input&#x27;)[1].value = teacher.specialty || &#x27;&#x27;;
 
             const rows = (teacher.history || []).filter(h =&gt;
                 Number(h.lateMin) &gt; 0 || Number(h.earlyMin) &gt; 0
@@ -2303,6 +2328,20 @@ THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
 
 
   <!-- ========================= حاوية الإشعارات السريعة (Toast) ========================= -->
+  <div id="teacherSpecialtyModal" class="fixed inset-0 z-[65] hidden items-center justify-center bg-slate-900/60 p-4 no-print">
+    <form onsubmit="saveTeacherSpecialty(event)" class="w-full max-w-md rounded-3xl bg-white shadow-xl overflow-hidden" role="dialog" aria-modal="true" aria-labelledby="specialtyTitle">
+      <div class="bg-huduri-800 text-white p-4 flex items-center justify-between gap-3">
+        <div><h2 id="specialtyTitle" class="font-bold">تخصص المعلم</h2><p id="specialtyTeacherName" class="text-sm text-emerald-100 mt-1"></p></div>
+        <button type="button" onclick="closeModal('teacherSpecialtyModal')" class="rounded-xl bg-white/15 px-3 py-2" aria-label="إغلاق">✕</button>
+      </div>
+      <div class="p-5 space-y-3">
+        <label for="specialtyInput" class="block font-bold text-sm text-slate-700">التخصص</label>
+        <input id="specialtyInput" maxlength="100" type="text" placeholder="مثلاً: اللغة العربية" class="w-full rounded-xl border border-slate-300 px-3 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
+        <p class="text-xs text-slate-500">اترك الحقل فارغاً إذا أردت إزالة التخصص.</p>
+        <div class="flex gap-2 pt-2"><button type="submit" class="rounded-xl bg-huduri-700 text-white font-bold px-5 py-2.5 text-sm">حفظ التخصص</button><button type="button" onclick="closeModal('teacherSpecialtyModal')" class="rounded-xl border border-slate-200 px-4 py-2.5 text-sm">إلغاء</button></div>
+      </div>
+    </form>
+  </div>
   <div id="toastContainer" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[70] flex flex-col gap-2 pointer-events-none no-print"></div>
 
   <script>
@@ -2315,6 +2354,7 @@ THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
         key: entry.key,
         name: entry.name || '',
         id: entry.id || '',
+        specialty: getTeacherSpecialty(entry.key),
         history: (entry.history || []).map(h => ({
           dayKey: h.dayKey || '',
           dayLabel: h.dayLabel || '',
@@ -2557,6 +2597,38 @@ THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
       const cid = normalizeDigits(rec?.id || '').replace(/\D/g, '');
       if (cid) return `id_${cid}`;
       return `name_${normalizeArabic(rec?.name || 'unknown')}`;
+    }
+
+    function getTeacherSpecialty(key) {
+      return String(state.settings.teacherSpecialties?.[key] || '').trim().slice(0,100);
+    }
+    function teacherSpecialtyLabel(key) {
+      const specialty = getTeacherSpecialty(key);
+      return `<button type="button" data-teacher-key="${escapeHtml(key)}" onclick="event.stopPropagation();openTeacherSpecialtyEditor(this.dataset.teacherKey)" class="block max-w-full text-right text-[11px] leading-5 font-semibold text-teal-700 hover:underline break-words" title="تعديل التخصص">${specialty ? escapeHtml(specialty) + ' ✎' : '+ إضافة التخصص'}</button>`;
+    }
+    let specialtyEditingKey = '';
+    function openTeacherSpecialtyEditor(key) {
+      if (isTeacherPublicMode || !isAdminAuthenticated()) return;
+      const entry = buildCumulativeMap()[key];
+      if (!entry) return;
+      specialtyEditingKey = entry.key;
+      document.getElementById('specialtyTeacherName').textContent = entry.name;
+      document.getElementById('specialtyInput').value = getTeacherSpecialty(key);
+      openModal('teacherSpecialtyModal');
+      document.getElementById('specialtyInput').focus();
+    }
+    function saveTeacherSpecialty(event) {
+      event.preventDefault();
+      if (isTeacherPublicMode || !isAdminAuthenticated() || !specialtyEditingKey || !buildCumulativeMap()[specialtyEditingKey]) return;
+      const key = specialtyEditingKey;
+      const value = document.getElementById('specialtyInput').value.trim().slice(0,100);
+      state.settings.teacherSpecialties = {...(state.settings.teacherSpecialties || {}), [key]: value};
+      saveState();
+      closeModal('teacherSpecialtyModal');
+      specialtyEditingKey = '';
+      renderAll();
+      if (!document.getElementById('detailModal').classList.contains('hidden')) openDetailByKey(key);
+      showToast('تم حفظ التخصص محلياً، وستتم مزامنته مع السحابة.', 'success');
     }
 
     function updateLastSavedUI() {
@@ -3060,6 +3132,7 @@ THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
         calcMode: 'auto',
         permMode: 'separate',
         defaultSchool: MAIN_SCHOOL_DEFAULT,
+        teacherSpecialties: {},
       },
       days: {},
       activeDayKey: '',
@@ -3201,7 +3274,7 @@ THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
       return { isPresent: true, lateMin: state.settings.permMode === 'deduct' ? netLateMin : lateMin, earlyMin: state.settings.permMode === 'deduct' ? netEarlyMin : earlyMin, rawLateMin: lateMin, rawEarlyMin: earlyMin, permMin, permEstimated, permDisplayRange, netLateMin, netEarlyMin, rawTotalMin, effectiveTotalMin, stayMin, actualWorkMin, disciplinePct, hasMismatch, mismatchNote: mismatchParts.join(' | '), missingCheckOut, shiftStartMin, shiftEndMin, officialDuration };
     }
 
-    function buildCumulativeMap(filteredDayKeys = null) {
+    function buildCumulativeMap(filteredDayKeys = null, hiddenOnly = false) {
       const map = {};
       const dayKeys = (filteredDayKeys || Object.keys(state.days)).slice().sort();
       const hiddenKeys = new Set(state.hiddenTeacherKeys || []);
@@ -3211,7 +3284,7 @@ THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
         if (!dayObj) continue;
         for (const rec of dayObj.records || []) {
           const key = getTeacherIdentityKey(rec);
-          if (hiddenKeys.has(key)) continue;
+          if (hiddenOnly ? !hiddenKeys.has(key) : hiddenKeys.has(key)) continue;
           if (!map[key]) {
             map[key] = { key, serial: rec.serial, name: rec.name, id: rec.id, daysTotal: 0, presentDays: 0, absentDays: 0, leaveDays: 0, lateDays: 0, earlyDays: 0, permDays: 0, totalLateMin: 0, totalEarlyMin: 0, totalPermMin: 0, totalEffectiveMin: 0, totalActualWorkMin: 0, history: [] };
           }
@@ -3290,6 +3363,10 @@ THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
         copyBtn.onclick = () => copyTeacherShareLink(cleanTargetId, entry?.name || '');
       }
 
+      const specialtyEl = document.getElementById('pubTeacherSpecialty');
+      const specialty = entry ? getTeacherSpecialty(entry.key) : '';
+      specialtyEl.textContent = specialty;
+      specialtyEl.classList.toggle('hidden', !specialty);
       if (!entry) {
         nameEl.textContent = 'لم يتم العثور على المعلم';
         metaEl.textContent = `رقم الهوية: ${cleanTargetId || '-'}`;
@@ -3771,6 +3848,7 @@ THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
                 </div>
                 <div class="min-w-0">
                   <div class="font-bold text-sm text-slate-800 group-hover:text-huduri-800 truncate">${escapeHtml(it.name)}</div>
+                  ${teacherSpecialtyLabel(it.key)}
                   <div class="text-[10px] text-slate-400 tabular-nums">${escapeHtml(it.id || '-')}</div>
                 </div>
               </div>
@@ -3861,7 +3939,7 @@ THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
         const card=document.createElement('button');card.type='button';card.className='rounded-2xl border border-slate-200 bg-white hover:bg-emerald-50/60 hover:border-emerald-300 p-3 text-right shadow-sm space-y-2';
         const status=e.cumulative?'حضور '+e.presentDays+'/'+e.daysTotal:e.presentDays?'حاضر':e.absentDays?'غائب':(e.rec?.leaveLabel||'إجازة');
         const times=e.cumulative?'غياب: '+e.absentDays+' • إجازة: '+e.leaveDays:'الحضور: '+(e.rec?.checkIn||'—')+' • الانصراف: '+(e.rec?.checkOut||'—');
-        card.innerHTML='<div class="flex items-center justify-between gap-2"><strong class="text-sm text-huduri-900">'+escapeHtml(e.name||'معلم')+'</strong><span class="rounded-lg px-2 py-1 text-[10px] font-bold '+(e.absentDays?'bg-rose-50 text-rose-800':'bg-emerald-50 text-emerald-800')+'">'+escapeHtml(status)+'</span></div><p class="text-xs text-slate-600">'+escapeHtml(times)+'</p><div class="grid grid-cols-4 gap-1 text-center text-[10px]"><div class="bg-amber-50 rounded-lg p-2">تأخر<br><b>'+minsToHHMM(e.late)+'</b></div><div class="bg-rose-50 rounded-lg p-2">مبكر<br><b>'+minsToHHMM(e.early)+'</b></div><div class="bg-purple-50 rounded-lg p-2">استئذان<br><b>'+minsToHHMM(e.perm)+'</b></div><div class="bg-emerald-50 rounded-lg p-2">المجموع<br><b>'+minsToHHMM(e.grand)+'</b></div></div>'+(e.rec?.hasPermission&&e.rec?.permType?'<p class="text-xs text-purple-700">'+escapeHtml(e.rec.permType)+'</p>':'')+'<span class="text-xs font-bold text-huduri-700">عرض سجل المعلم ←</span>';
+        card.innerHTML='<div class="flex items-center justify-between gap-2"><strong class="text-sm text-huduri-900">'+escapeHtml(e.name||'معلم')+'</strong><span class="rounded-lg px-2 py-1 text-[10px] font-bold '+(e.absentDays?'bg-rose-50 text-rose-800':'bg-emerald-50 text-emerald-800')+'">'+escapeHtml(status)+'</span></div>'+(getTeacherSpecialty(e.key)?'<p class="text-xs font-semibold text-teal-700">'+escapeHtml(getTeacherSpecialty(e.key))+'</p>':'')+'<p class="text-xs text-slate-600">'+escapeHtml(times)+'</p><div class="grid grid-cols-4 gap-1 text-center text-[10px]"><div class="bg-amber-50 rounded-lg p-2">تأخر<br><b>'+minsToHHMM(e.late)+'</b></div><div class="bg-rose-50 rounded-lg p-2">مبكر<br><b>'+minsToHHMM(e.early)+'</b></div><div class="bg-purple-50 rounded-lg p-2">استئذان<br><b>'+minsToHHMM(e.perm)+'</b></div><div class="bg-emerald-50 rounded-lg p-2">المجموع<br><b>'+minsToHHMM(e.grand)+'</b></div></div>'+(e.rec?.hasPermission&&e.rec?.permType?'<p class="text-xs text-purple-700">'+escapeHtml(e.rec.permType)+'</p>':'')+'<span class="text-xs font-bold text-huduri-700">عرض سجل المعلم ←</span>';
         card.onclick=()=>{closeModal('kpiDetailsModal');openDetailByKey(e.key);};list.append(card);
       }
     }
@@ -4007,7 +4085,10 @@ THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
       const hiddenBadge = document.getElementById('hiddenCountBadge');
       if (restoreBtn && hiddenBadge) {
         hiddenBadge.textContent = hiddenCount;
-        restoreBtn.classList.toggle('hidden', hiddenCount === 0);
+        restoreBtn.classList.remove('hidden');
+      }
+      if (!document.getElementById('hiddenTeachersModal').classList.contains('hidden')) {
+        renderHiddenTeachers();
       }
 
       if (state.viewMode === 'cumulative') {
@@ -4178,6 +4259,7 @@ THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
                 </button>
                 <div class="min-w-0">
                   <button onclick="openDetailModal('${escapeHtml(rec.rowId)}')" class="block text-right font-bold text-slate-800 hover:text-huduri-700 truncate cursor-pointer">${escapeHtml(rec.name)}</button>
+                  ${teacherSpecialtyLabel(getTeacherIdentityKey(rec))}
                   <div class="flex items-center gap-1 text-[10px] text-slate-400">
                     <span class="tabular-nums">${escapeHtml(rec.id || '-')}</span>
                     ${rec.id ? `<button onclick="copyText('${escapeHtml(rec.id)}', 'تم نسخ رقم الهوية')" class="hover:text-huduri-700 cursor-pointer" title="نسخ رقم الهوية">📋</button>` : ''}
@@ -4251,6 +4333,7 @@ THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">
               <div class="flex items-center gap-1.5"><span class="text-[11px] font-bold text-slate-400">#${rec.serial}</span><button onclick="openDetailModal('${escapeHtml(rec.rowId)}')" class="font-bold text-sm text-slate-800 truncate">${escapeHtml(rec.name)}</button></div>
+              ${teacherSpecialtyLabel(getTeacherIdentityKey(rec))}
               <p class="text-[11px] text-slate-400 tabular-nums">${escapeHtml(rec.id || '-')}</p>
             </div>
             <span class="shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${rec.status === 'present' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${rec.status === 'present' ? 'حاضر' : escapeHtml(rec.leaveLabel || 'غياب')}</span>
@@ -4316,7 +4399,7 @@ THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
         return `
           <tr class="hover:bg-slate-50 transition text-xs">
             <td class="px-3 py-4 text-center font-bold text-slate-400 tabular-nums">${i + 1}</td>
-            <td class="px-3 py-4 bg-emerald-50/20"><button onclick="openDetailByKey('${escapeHtml(it.key)}')" class="text-right font-bold text-slate-800 hover:text-huduri-700 cursor-pointer block">${escapeHtml(it.name)}</button><span class="text-[10px] text-slate-400 tabular-nums">${escapeHtml(it.id || '-')}</span></td>
+            <td class="px-3 py-4 bg-emerald-50/20"><button onclick="openDetailByKey('${escapeHtml(it.key)}')" class="text-right font-bold text-slate-800 hover:text-huduri-700 cursor-pointer block">${escapeHtml(it.name)}</button>${teacherSpecialtyLabel(it.key)}<span class="text-[10px] text-slate-400 tabular-nums">${escapeHtml(it.id || '-')}</span></td>
             <td class="px-3 py-4 text-center font-bold text-emerald-700 tabular-nums">${it.presentDays} / ${it.daysTotal}</td>
             <td class="px-3 py-4 text-center bg-rose-50/15">${(it.absentDays + it.leaveDays) > 0 ? `<span class="font-bold text-rose-700">${it.absentDays} غياب</span>${it.leaveDays ? ` <span class="text-[10px] text-sky-700">/ ${it.leaveDays} إجازة</span>` : ''}` : '<span class="text-slate-300">-</span>'}</td>
             <td class="px-3 py-4 text-center bg-amber-50/25">${it.totalLateMin > 0 ? `<div class="font-bold text-amber-700 tabular-nums">${minsToHHMM(it.totalLateMin)}</div><div class="text-[9px] text-amber-600">${it.lateDays} أيام</div>` : '<span class="text-slate-300">-</span>'}</td>
@@ -4454,19 +4537,89 @@ THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
     function confirmHideTeacher(rowId) {
       const rec = findRowById(rowId); if (!rec) return;
       const key = getTeacherIdentityKey(rec);
-      showConfirm('حجب المعلم من النظام', `هل تريد حجب «${rec.name}»؟ سيختفي من الإحصائيات والجدول والتقارير ولن يُحذف سجله، ويمكنك إعادة إظهاره في أي وقت من زر «إظهار المحجوبين».`, () => {
+      showConfirm('حجب المعلم من النظام', `هل تريد حجب «${rec.name}»؟ سيختفي من الإحصائيات والجدول والتقارير ولن يُحذف سجله، ويمكنك إعادة إظهاره في أي وقت من زر «المعلمون المحجوبون».`, () => {
         if (!Array.isArray(state.hiddenTeacherKeys)) state.hiddenTeacherKeys = [];
         if (!state.hiddenTeacherKeys.includes(key)) state.hiddenTeacherKeys.push(key);
         saveState(); renderAll(); showToast(`تم حجب «${rec.name}» بنجاح.`, 'info');
       });
     }
 
+    function openHiddenTeachers(keepSearch = false) {
+      if (isTeacherPublicMode || !isAdminAuthenticated()) return;
+      closeAllDropdowns();
+      if (!keepSearch) document.getElementById('hiddenTeacherSearch').value = '';
+      renderHiddenTeachers();
+      openModal('hiddenTeachersModal');
+    }
+
+    function renderHiddenTeachers() {
+      if (isTeacherPublicMode || !isAdminAuthenticated()) return;
+      const keys = [...new Set(state.hiddenTeacherKeys || [])];
+      const map = buildCumulativeMap(null, true);
+      const query = normalizeArabic(document.getElementById('hiddenTeacherSearch').value || '');
+      const items = keys.map(key => ({key, entry: map[key]}))
+        .filter(({key, entry}) => !query || normalizeArabic((entry?.name || 'سجل غير متوفر') + ' ' + getTeacherSpecialty(key)).includes(query))
+        .sort((a,b) => String(a.entry?.name || '').localeCompare(String(b.entry?.name || ''), 'ar'));
+      document.getElementById('hiddenTeachersSummary').textContent = items.length + ' من ' + keys.length + ' محجوب';
+      document.getElementById('restoreAllHiddenBtn').disabled = !keys.length;
+      const list = document.getElementById('hiddenTeachersList');
+      list.replaceChildren();
+      if (!items.length) {
+        const empty = document.createElement('p');
+        empty.className = 'col-span-full rounded-2xl bg-slate-50 text-center text-slate-600 text-sm p-8';
+        empty.textContent = keys.length ? 'لا توجد نتائج مطابقة للبحث.' : 'لا يوجد معلمون محجوبون حالياً.';
+        list.append(empty);
+        return;
+      }
+      for (const {key, entry} of items) {
+        const card = document.createElement('article');
+        card.className = 'rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-3';
+        const specialty = getTeacherSpecialty(key);
+        card.innerHTML = `<div class="flex items-start justify-between gap-2"><div class="min-w-0"><div class="font-bold text-sm text-slate-800 break-words">${escapeHtml(entry?.name || 'معلم — لا يوجد سجل محفوظ')}</div>${specialty ? `<p class="text-xs text-teal-700 font-semibold mt-1">${escapeHtml(specialty)}</p>` : ''}</div><span class="rounded-full bg-slate-100 text-slate-600 font-bold text-[10px] px-2 py-1 shrink-0">محجوب</span></div>
+          ${entry ? `<div class="grid grid-cols-2 gap-2 text-center text-[11px]"><div class="bg-emerald-50 rounded-xl p-2">حضور <strong class="block text-emerald-800">${entry.presentDays}/${entry.daysTotal}</strong></div><div class="bg-rose-50 rounded-xl p-2">غياب وإجازات <strong class="block text-rose-800">${entry.absentDays + entry.leaveDays}</strong></div><div class="bg-amber-50 rounded-xl p-2">تأخر <strong class="block text-amber-800">${minsToHHMM(entry.totalLateMin)}</strong></div><div class="bg-slate-50 rounded-xl p-2">انصراف مبكر <strong class="block text-slate-800">${minsToHHMM(entry.totalEarlyMin)}</strong></div></div>` : '<p class="text-xs text-slate-500">يمكن إلغاء الحجب إذا عاد سجل هذا المعلم في استيراد لاحق.</p>'}`;
+        const actions = document.createElement('div');
+        actions.className = 'flex flex-wrap gap-2';
+        if (entry) {
+          const view = document.createElement('button');
+          view.type = 'button';
+          view.className = 'rounded-xl bg-huduri-700 text-white hover:bg-huduri-800 px-3 py-2 text-xs font-bold';
+          view.textContent = 'عرض السجل';
+          view.onclick = () => {
+            closeModal('hiddenTeachersModal');
+            openDetailByKey(key, true);
+          };
+          actions.append(view);
+        }
+        const restore = document.createElement('button');
+        restore.type = 'button';
+        restore.className = 'rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 px-3 py-2 text-xs font-bold';
+        restore.textContent = 'إلغاء الحجب';
+        restore.onclick = () => restoreOneHiddenTeacher(key);
+        actions.append(restore);
+        card.append(actions);
+        list.append(card);
+      }
+    }
+
+    function restoreOneHiddenTeacher(key) {
+      if (isTeacherPublicMode || !isAdminAuthenticated() || !(state.hiddenTeacherKeys || []).includes(key)) return;
+      const name = buildCumulativeMap(null,true)[key]?.name || 'هذا المعلم';
+      showConfirm('إلغاء حجب المعلم', 'هل تريد إعادة إظهار «' + name + '» في الجدول والإحصائيات والتقارير؟', () => {
+        if (isTeacherPublicMode || !isAdminAuthenticated()) return;
+        state.hiddenTeacherKeys = state.hiddenTeacherKeys.filter(k => k !== key);
+        saveState(); renderAll(); renderHiddenTeachers();
+        showToast('تم إلغاء حجب المعلم.', 'success');
+      });
+    }
+
     function restoreHiddenTeachers() {
+      if (isTeacherPublicMode || !isAdminAuthenticated()) return;
       closeAllDropdowns();
       const count = (state.hiddenTeacherKeys || []).length;
       if (!count) { showToast('لا يوجد معلمون محجوبون حالياً.', 'info'); return; }
       showConfirm('إظهار المعلمين المحجوبين', `سيتم إظهار جميع المعلمين المحجوبين وعددهم ${count}. هل تريد المتابعة؟`, () => {
-        state.hiddenTeacherKeys = []; saveState(); renderAll(); showToast('تمت إعادة إظهار جميع المعلمين.', 'success');
+        if (isTeacherPublicMode || !isAdminAuthenticated()) return;
+        state.hiddenTeacherKeys = []; saveState(); renderAll(); renderHiddenTeachers(); showToast('تمت إعادة إظهار جميع المعلمين.', 'success');
       });
     }
 
@@ -4493,20 +4646,41 @@ THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
 
     function openDetailModal(rowId) { const rec = findRowById(rowId); if (rec) openDetailByKey(getTeacherIdentityKey(rec)); }
 
-    function openDetailByKey(identityKey) {
-      const entry = buildCumulativeMap()[identityKey]; if (!entry) return;
+    function openDetailByKey(identityKey, hiddenPreview = false) {
+      if (hiddenPreview && (isTeacherPublicMode || !isAdminAuthenticated())) return;
+      const entry = buildCumulativeMap(null, hiddenPreview)[identityKey];
+      if (!entry) {
+        if (hiddenPreview) { showToast('السجل غير متاح الآن.', 'info'); openHiddenTeachers(true); }
+        return;
+      }
+      document.getElementById('detailHiddenNotice').classList.toggle('hidden', !hiddenPreview);
+      document.getElementById('backToHiddenTeachersBtn').classList.toggle('hidden', !hiddenPreview);
+      document.getElementById('detailCopyBtn').classList.toggle('hidden', hiddenPreview);
+      document.getElementById('detailPrintBtn').classList.toggle('hidden', hiddenPreview);
       document.getElementById('detailTeacherName').textContent = entry.name;
+      const specialtyBtn = document.getElementById('detailTeacherSpecialty');
+      specialtyBtn.textContent = hiddenPreview ? getTeacherSpecialty(identityKey) : (getTeacherSpecialty(identityKey) ? getTeacherSpecialty(identityKey) + ' ✎' : '+ إضافة التخصص');
+      specialtyBtn.disabled = hiddenPreview;
+      specialtyBtn.onclick = hiddenPreview ? null : () => openTeacherSpecialtyEditor(identityKey);
       document.getElementById('detailTeacherMeta').textContent = `رقم الهوية: ${entry.id || '-'} • إجمالي الأيام المسجلة: ${entry.daysTotal}`;
       document.getElementById('detailModalBody').innerHTML = buildTeacherCardHTML(entry);
 
       const detailLinkBtn = document.getElementById('detailLinkBtn');
       if (detailLinkBtn) {
-        if (entry.id) {
+        if (entry.id && !hiddenPreview) {
           detailLinkBtn.classList.remove('hidden');
           detailLinkBtn.onclick = () => copyTeacherShareLink(entry.id, entry.name);
         } else {
           detailLinkBtn.classList.add('hidden');
         }
+      }
+
+      if (hiddenPreview) {
+        document.getElementById('detailCopyBtn').onclick = null;
+        document.getElementById('detailPrintBtn').onclick = null;
+        if (detailLinkBtn) detailLinkBtn.onclick = null;
+        openModal('detailModal');
+        return;
       }
 
       document.getElementById('detailCopyBtn').onclick = () => {
@@ -5343,6 +5517,39 @@ THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
       el.textContent = message; box.appendChild(el);
       setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 250); }, 3200);
     }
+    async function copyTeacherPortalUrl() {
+      if (isTeacherPublicMode || !isAdminAuthenticated()) return;
+      const url = 'https://school1school2-stack.github.io/teacher/';
+      let copied = false;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(url);
+          copied = true;
+        }
+      } catch (_) {}
+      if (!copied) {
+        const field = document.createElement('textarea');
+        const previousFocus = document.activeElement;
+        field.value = url;
+        field.readOnly = true;
+        field.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;';
+        try {
+          document.body.appendChild(field);
+          field.select();
+          field.setSelectionRange(0, url.length);
+          copied = document.execCommand('copy');
+        } catch (_) {} finally {
+          field.remove();
+          if (previousFocus && previousFocus.focus) previousFocus.focus();
+        }
+      }
+      if (copied) {
+        showToast('تم نسخ رابط بوابة المعلم، يمكنك لصقه في الواتساب أو الرسائل.', 'success');
+      } else {
+        window.prompt('انسخ رابط بوابة المعلم لإرساله عبر الواتساب أو الرسائل:', url);
+      }
+    }
+
     async function copyText(text, successMsg = 'تم النسخ') {
       try { await navigator.clipboard.writeText(text); showToast(successMsg, 'success'); }
       catch (_) { const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); showToast(successMsg, 'success'); }
@@ -5355,7 +5562,7 @@ THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
     }
 
     document.addEventListener('click', (e) => { if (!e.target.closest('.dropdown-wrap')) closeAllDropdowns(); });
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeAllDropdowns(); ['reportsModal','uploadModal','editModal','detailModal','settingsModal','addTeacherModal','confirmModal','pdfImagesModal'].forEach((id) => closeModal(id)); } });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeAllDropdowns(); ['reportsModal','uploadModal','editModal','detailModal','settingsModal','addTeacherModal','confirmModal','pdfImagesModal','teacherSpecialtyModal','hiddenTeachersModal'].forEach((id) => closeModal(id)); } });
 
     let dragCounter = 0;
     const overlay = document.getElementById('dragOverlay');
