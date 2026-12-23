@@ -1259,6 +1259,8 @@ THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
             transition: all 0.2s;
         }
 
+        .accountability-form-date { direction: ltr !important; unicode-bidi: isolate; text-align: center !important; font-variant-numeric: tabular-nums; }
+
         .form-input:focus {
             background-color: #f0fdfa;
             border-bottom: 1px solid #0d9488;
@@ -1698,7 +1700,7 @@ THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
                     &lt;/div&gt;
                     &lt;div class=&quot;flex items-center gap-1&quot;&gt;
                         &lt;span&gt;التاريخ :&lt;/span&gt;
-                        &lt;input type=&quot;text&quot; id=&quot;headerDate&quot; class=&quot;form-input w-28 text-center&quot; value=&quot;٢٠٢٦ /    /    &quot;&gt;
+                        &lt;input type=&quot;text&quot; id=&quot;headerDate&quot; dir=&quot;ltr&quot; class=&quot;form-input w-28 text-center accountability-form-date&quot; value=&quot;&quot; onchange=&quot;syncAccountabilitySignatureDates()&quot;&gt;
                     &lt;/div&gt;
                 &lt;/div&gt;
                 &lt;p&gt;السلام عليكم ورحمة الله وبركاته&lt;/p&gt;
@@ -1855,7 +1857,7 @@ THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
                     &lt;/div&gt;
                     &lt;div class=&quot;flex items-center gap-2&quot;&gt;
                         &lt;span&gt;التاريخ:&lt;/span&gt;
-                        &lt;input type=&quot;text&quot; class=&quot;form-input text-center&quot; value=&quot;٢٠٢٦ /    /    &quot;&gt;
+                        &lt;input type=&quot;text&quot; dir=&quot;ltr&quot; class=&quot;form-input text-center accountability-form-date accountability-signature-date&quot; value=&quot;&quot; readonly&gt;
                     &lt;/div&gt;
                 &lt;/div&gt;
             &lt;/div&gt;
@@ -1887,7 +1889,7 @@ THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
                     &lt;/div&gt;
                     &lt;div class=&quot;flex items-center gap-2&quot;&gt;
                         &lt;span&gt;التاريخ:&lt;/span&gt;
-                        &lt;input type=&quot;text&quot; class=&quot;form-input text-center&quot; value=&quot;٢٠٢٦ /    /    &quot;&gt;
+                        &lt;input type=&quot;text&quot; dir=&quot;ltr&quot; class=&quot;form-input text-center accountability-form-date accountability-signature-date&quot; value=&quot;&quot; readonly&gt;
                     &lt;/div&gt;
                 &lt;/div&gt;
             &lt;/div&gt;
@@ -2004,6 +2006,26 @@ THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
         /**
          * Resets form inputs cleanly
          */
+        function todayAccountabilityDate(now = new Date()) {
+            const parts = Object.fromEntries(new Intl.DateTimeFormat(&#x27;en-GB&#x27;, {timeZone:&#x27;Asia/Riyadh&#x27;,calendar:&#x27;gregory&#x27;,numberingSystem:&#x27;latn&#x27;,day:&#x27;2-digit&#x27;,month:&#x27;2-digit&#x27;,year:&#x27;numeric&#x27;}).formatToParts(now).map(p=&gt;[p.type,p.value]));
+            return parts.day + &#x27;/&#x27; + parts.month + &#x27;/&#x27; + parts.year;
+        }
+        function normalizeAccountabilityFormDate(value) {
+            const parsed = parseAccountabilityDate(String(value || &#x27;&#x27;).replace(/\s+/g,&#x27;&#x27;));
+            if (!parsed) return &#x27;&#x27;;
+            return String(parsed.getUTCDate()).padStart(2,&#x27;0&#x27;) + &#x27;/&#x27; + String(parsed.getUTCMonth()+1).padStart(2,&#x27;0&#x27;) + &#x27;/&#x27; + parsed.getUTCFullYear();
+        }
+        function syncAccountabilitySignatureDates() {
+            const date = document.getElementById(&#x27;headerDate&#x27;);
+            const normalized = normalizeAccountabilityFormDate(date.value);
+            if (normalized) date.value = normalized;
+            document.querySelectorAll(&#x27;.accountability-signature-date&#x27;).forEach(el =&gt; el.value = normalized || &#x27;&#x27;);
+        }
+        function setNewAccountabilityDate() {
+            document.getElementById(&#x27;headerDate&#x27;).value = todayAccountabilityDate();
+            syncAccountabilitySignatureDates();
+        }
+
         function resetForm() {
             clearElectronicOpened();
             document.querySelectorAll(&#x27;input[type=&quot;text&quot;], input[type=&quot;number&quot;], textarea&#x27;).forEach(el =&gt; {
@@ -2013,6 +2035,7 @@ THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
             });
             document.getElementById(&#x27;excuseAccepted&#x27;).checked = false;
             document.getElementById(&#x27;excuseRejected&#x27;).checked = false;
+            setNewAccountabilityDate();
             calculateTotals();
             showToast(&#x27;تم مسح جميع الحقول بنجاح&#x27;);
         }
@@ -2118,6 +2141,7 @@ THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
 
         function loadSelectedAccountabilityTeacher() {
             clearElectronicOpened();
+            setNewAccountabilityDate();
             const select = document.getElementById(&#x27;accountabilityTeacherSelect&#x27;);
             const selectedValue = select.value;
             if (window.parent !== window &amp;&amp; typeof window.parent.clearAccountabilityPrint === &#x27;function&#x27;) window.parent.clearAccountabilityPrint();
@@ -2253,7 +2277,9 @@ THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
             document.getElementById(&#x27;accountabilityTeacherSelect&#x27;).value=t?teacherKey(t):&#x27;&#x27;;
             document.getElementById(&#x27;teacherName&#x27;).value=r.teacherName;syncTeacherName(r.teacherName);
             document.getElementById(&#x27;teacherCivilId&#x27;).value=r.teacherId;
-            document.getElementById(&#x27;headerDate&#x27;).value=r.headerDate||&#x27;&#x27;;
+            const created = r.createdAt?.toDate ? r.createdAt.toDate() : r.createdAt?.seconds ? new Date(r.createdAt.seconds * 1000) : null;
+            document.getElementById(&#x27;headerDate&#x27;).value = normalizeAccountabilityFormDate(r.headerDate) || (created &amp;&amp; !isNaN(created.getTime()) ? todayAccountabilityDate(created) : &#x27;&#x27;);
+            syncAccountabilitySignatureDates();
             document.querySelector(&#x27;#document-content .official-table input&#x27;).value=r.school||&#x27;&#x27;;
             Array.from(document.getElementById(&#x27;teacherName&#x27;).closest(&#x27;tr&#x27;).querySelectorAll(&#x27;input&#x27;)).slice(1).forEach((x,i)=&gt;x.value=r.info?.[i]||&#x27;&#x27;);
             const tbody=document.getElementById(&#x27;tableBody&#x27;),total=document.getElementById(&#x27;grandTotalCell&#x27;);
@@ -2292,6 +2318,7 @@ THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
             applyAccountabilityFont(value,false);
         }
         async function printCurrentAccountability() {
+            syncAccountabilitySignatureDates();
             if(document.fonts) await document.fonts.ready;
             calculateTotals();
             updateAccountabilityPrintLayout();
@@ -2312,9 +2339,7 @@ THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
         // Auto-populate today&#x27;s date in Gregorian format upon load
         window.onload = function() {
             restoreAccountabilityFont();
-            const today = new Date();
-            const formatted = `${today.getFullYear()} / ${String(today.getMonth() + 1).padStart(2, &#x27;0&#x27;)} / ${String(today.getDate()).padStart(2, &#x27;0&#x27;)}`;
-            document.getElementById(&#x27;headerDate&#x27;).value = formatted;
+            setNewAccountabilityDate();
             requestAccountabilityTeachers();
             setTimeout(requestAccountabilityTeachers, 900);
         };
@@ -4038,6 +4063,11 @@ THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
         state.activeDayKey = dayKeys[0];
       }
 
+      for (const [dk, savedDay] of Object.entries(state.days)) {
+        if (savedDay?.rawMatrix && /^مصفوفة حضوري(?: الملصوقة)?$/.test(savedDay.label || '')) {
+          savedDay.label = matrixDayLabel(dk);
+        }
+      }
       const day = state.days[state.activeDayKey];
       const shift = getOfficialShift(day);
 
@@ -4864,6 +4894,34 @@ THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
 
     let matrixDraftTimer = null;
 
+    function riyadhDayKey(now = new Date()) {
+      const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Riyadh',calendar:'gregory',numberingSystem:'latn',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now).map(x=>[x.type,x.value]));
+      return p.year+'-'+p.month+'-'+p.day;
+    }
+    function matrixDayLabel(dayKey) {
+      const d = new Date(dayKey+'T12:00:00Z');
+      if (isNaN(d.getTime())) return dayKey;
+      const weekday = new Intl.DateTimeFormat('ar-SA',{weekday:'long',timeZone:'Asia/Riyadh'}).format(d);
+      const [y,m,day] = dayKey.split('-');
+      return weekday+'، '+day+'/'+m+'/'+y;
+    }
+    function setMatrixDraft(day, value, now = new Date()) {
+      if (!value.trim()) {
+        day.rawMatrix = value;
+        delete day.matrixCreatedDate;
+        return;
+      }
+      if (String(day.rawMatrix || '').trim() !== value.trim()) day.matrixCreatedDate = riyadhDayKey(now);
+      if (!day.matrixCreatedDate) day.matrixCreatedDate = day.dayKey || riyadhDayKey(now);
+      day.rawMatrix = value;
+    }
+    function matrixCreationDate(raw, day, now = new Date()) {
+      if (day && String(day.rawMatrix || '').trim() === raw.trim()) {
+        return day.matrixCreatedDate || day.dayKey || riyadhDayKey(now);
+      }
+      return riyadhDayKey(now);
+    }
+
     function loadMatrixForDay(dayKey) {
       const box = document.getElementById('pasteRawText');
       const labelEl = document.getElementById('matrixDayBannerLabel');
@@ -4892,7 +4950,7 @@ THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
       const dk = state.activeDayKey;
       const box = document.getElementById('pasteRawText');
       if (!dk || !state.days[dk] || !box) return;
-      state.days[dk].rawMatrix = box.value;
+      setMatrixDraft(state.days[dk], box.value);
       const badgeEl = document.getElementById('matrixSavedBadge');
       if (badgeEl) {
         if (box.value.trim()) {
@@ -4914,7 +4972,7 @@ THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
       const dk = state.activeDayKey;
       const box = document.getElementById('pasteRawText');
       if (!dk || !state.days[dk] || !box) return;
-      state.days[dk].rawMatrix = box.value;
+      setMatrixDraft(state.days[dk], box.value);
       saveState();
       loadMatrixForDay(dk);
       showToast('تم حفظ المصفوفة في هذا اليوم بنجاح.', 'success');
@@ -5066,7 +5124,7 @@ THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
       return /^0?\d{1,2}:\d{2}$/.test(normalizeDigits(text).trim());
     }
 
-    function extractDateMetadataFromText(fullText, fileName) {
+    function extractDateMetadataFromText(fullText, fileName, matrixFallbackDate = null) {
       const norm = normalizeArabic((fullText || '') + ' ' + (fileName || ''));
 
       const monthsMap = {
@@ -5158,8 +5216,7 @@ THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
       }
 
       if (!dayKey) {
-        const now = new Date();
-        dayKey = now.toISOString().slice(0, 10);
+        dayKey = matrixFallbackDate || riyadhDayKey();
       }
 
       if (!label) {
@@ -5168,7 +5225,7 @@ THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
         if (gregText) {
           label = `${dayName ? dayName + '، ' : ''}${gregText}`;
         } else {
-          label = (fileName || 'تقرير حضوري').replace(/\.pdf$/i, '');
+          label = matrixFallbackDate ? matrixDayLabel(dayKey) : (fileName || 'تقرير حضوري').replace(/\.pdf$/i, '');
         }
       }
 
@@ -5391,7 +5448,8 @@ THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
     function handlePasteAnalyze() {
       const raw = document.getElementById('pasteRawText').value.trim();
       if (!raw) { showToast('يرجى لصق مصفوفة حضوري أولاً.', 'warning'); return; }
-      const meta=extractDateMetadataFromText(raw,'مصفوفة حضوري');
+      const matrixCreatedDate=matrixCreationDate(raw,state.days[state.activeDayKey]);
+      const meta=extractDateMetadataFromText(raw,'مصفوفة حضوري',matrixCreatedDate);
       const importShift=getShiftForDayKey(meta.dayKey);
       const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
       const records = [], seenIds = new Set(); let serial = 1;
@@ -5417,7 +5475,7 @@ THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
         records.push({rowId:`matrix_${id}_${serial}`,serial:serial++,name,id,status,checkIn,checkOut,pdfLate:status==='present'?lateMins:0,pdfEarly:status==='present'?earlyMins:0,schoolIn:state.settings.defaultSchool,schoolOut:state.settings.defaultSchool,leaveLabel,hasPermission:status==='present'&&!!permissionType,permType:status==='present'?permissionType:'',permFrom:'',permTo:'',permMinsOverride:null,permIsMidday:false,notes:'مستورد من مصفوفة حضوري - مطابقة برقم الهوية'});
       }
       if (!records.length) { showToast('لم أتعرف على صفوف صالحة. تأكد أن كل صف يحتوي رقم هوية من 10 أرقام.', 'error'); return; }
-      pendingImports=[{dayKey:meta.dayKey,label:meta.label,schoolName:state.settings.defaultSchool,sourceFile:'مصفوفة حضوري الملصوقة',rawMatrix:raw,isSample:false,shiftStart:importShift.start,shiftEnd:importShift.end,records}];
+      pendingImports=[{dayKey:meta.dayKey,label:meta.label,schoolName:state.settings.defaultSchool,sourceFile:'مصفوفة حضوري الملصوقة',rawMatrix:raw,matrixCreatedDate,isSample:false,shiftStart:importShift.start,shiftEnd:importShift.end,records}];
       renderParsedPreview(); showToast(`تم تحليل ${records.length} صفاً. راجع المعاينة قبل الاعتماد.`, 'success');
     }
 
