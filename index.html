@@ -217,6 +217,7 @@
           <button onclick="openUploadModal('pdf')" class="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 px-3.5 py-2 text-xs font-bold text-slate-900 shadow-sm transition cursor-pointer">
             📄 استيراد PDF
           </button>
+          <button type="button" onclick="openAttendanceMatrix()" class="inline-flex items-center gap-1.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 px-3.5 py-2 text-xs font-bold text-white shadow-sm ring-1 ring-white/15 transition cursor-pointer">▦ مصفوفة الحضور</button>
           <button onclick="openSettingsModal()" class="inline-flex items-center gap-1.5 rounded-xl bg-white/15 hover:bg-white/25 px-3 py-2 text-xs font-bold text-white ring-1 ring-white/20 transition cursor-pointer">
             ⚙️ الإعدادات
           </button>
@@ -597,11 +598,9 @@
         </div>
 
         <div id="uploadTabPaste" class="hidden space-y-3">
-          <div class="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-800">
-            استخدم هذا الخيار إذا نسخت محتوى جدول «حضوري» نصياً، ثم اضغط «تحليل النص». الأفضل والأدق دائماً هو رفع ملف PDF مباشرة.
-          </div>
-          <textarea id="pasteRawText" rows="8" placeholder="الصق نص تقرير حضوري هنا..." class="w-full rounded-2xl border border-slate-300 p-3 text-xs leading-relaxed focus:border-huduri-600 focus:outline-none focus:ring-2 focus:ring-huduri-500/20"></textarea>
-          <button onclick="handlePasteAnalyze()" class="inline-flex items-center gap-2 rounded-xl bg-huduri-700 hover:bg-huduri-800 px-5 py-2.5 text-xs font-bold text-white cursor-pointer">تحليل النص المستخرج</button>
+          <div class="rounded-xl bg-cyan-50 border border-cyan-200 p-3 text-xs text-cyan-900 leading-7"><strong>مصفوفة توزيع حالات المعلمين</strong><br>انسخ جدول المعلمين من تقرير حضوري PDF والصقه هنا. تتم مطابقة كل صف برقم الهوية (10 أرقام) أولاً، ثم قراءة الغياب والإجازة والاستئذان وأوقات الحضور والانصراف والتأخر والانصراف المبكر. لا تتم المطابقة بالاسم وحده.<br><span class="text-[11px]">يفضّل أن يحتوي كل صف على رقم هوية واحد.</span></div>
+          <textarea id="pasteRawText" rows="11" placeholder="الصق هنا جدول حضوري المنسوخ من PDF..." class="w-full rounded-2xl border border-slate-300 p-3 text-xs leading-relaxed focus:border-huduri-600 focus:outline-none focus:ring-2 focus:ring-huduri-500/20"></textarea>
+          <div class="flex flex-wrap items-center gap-2"><button type="button" onclick="handlePasteAnalyze()" class="inline-flex items-center gap-2 rounded-xl bg-huduri-700 hover:bg-huduri-800 px-5 py-2.5 text-xs font-bold text-white cursor-pointer">🔎 تحليل المصفوفة ومعاينة التوزيع</button><button type="button" onclick="document.getElementById('pasteRawText').value=''" class="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-600">مسح المربع</button></div>
         </div>
 
         <div id="parsedPreviewArea" class="hidden space-y-4"></div>
@@ -3231,6 +3230,8 @@
       copyText(lines.join('\n'), 'تم النسخ مع التذييل الرسمي!');
     }
 
+    function openAttendanceMatrix() { openUploadModal('paste'); const box = document.getElementById('pasteRawText'); if (box) setTimeout(() => box.focus(), 80); }
+
     function openUploadModal(tab = 'pdf') {
       closeAllDropdowns(); pendingImports = [];
       document.getElementById('parsedPreviewArea').classList.add('hidden');
@@ -3312,6 +3313,8 @@
       return `${String(parseInt(m[1], 10)).padStart(2, '0')}:${m[2]}`;
     }
 
+    function normalizeTime(value) { const m=normalizeDigits(String(value||'')).match(/^(\d{1,2}):(\d{2})$/); return m?`${String(parseInt(m[1],10)).padStart(2,'0')}:${m[2]}`:''; }
+
     function parseDurationToMinutes(text) {
       const clean = normalizeDigits(text).trim();
       const m = clean.match(/(\d{1,2}):(\d{2})/);
@@ -3339,7 +3342,8 @@
     function detectAttendanceStatus(text) {
       const t = normalizeArabic(text).replace(/[ـ\s]+/g, ' ').trim();
       // افحص الغياب والإجازة أولاً؛ لا تعتمد على وجود كلمة «رسمي» وحدها.
-      if (/(^|\s)(غياب|غائب)(\s|$)/.test(t)) return 'absent';
+      // PDF.js قد يدمج رقم الهوية وكلمة «غياب» في مقطع واحد بلا مسافة.
+      if (/غياب|غائب/.test(t)) return 'absent';
       if (/اجازه|سنويه|مرضيه|اضطراريه/.test(t)) return 'leave';
       return 'present';
     }
@@ -3349,22 +3353,111 @@
     }
 
     function extractDateMetadataFromText(fullText, fileName) {
-      const norm = normalizeArabic(fullText + ' ' + fileName);
-      const monthsMap = { 'يناير': 1, 'فبراير': 2, 'مارس': 3, 'أبريل': 4, 'ابريل': 4, 'مايو': 5, 'يونيو': 6, 'يوليو': 7, 'أغسطس': 8, 'اغسطس': 8, 'سبتمبر': 9, 'أكتوبر': 10, 'اكتوبر': 10, 'نوفمبر': 11, 'ديسمبر': 12 };
+      const norm = normalizeArabic((fullText || '') + ' ' + (fileName || ''));
+
+      const monthsMap = {
+        'يناير': 1, 'فبراير': 2, 'مارس': 3, 'ابريل': 4, 'أبريل': 4,
+        'مايو': 5, 'يونيو': 6, 'يوليو': 7, 'اغسطس': 8, 'أغسطس': 8,
+        'سبتمبر': 9, 'اكتوبر': 10, 'أكتوبر': 10, 'نوفمبر': 11, 'ديسمبر': 12
+      };
+
+      const hijriCanonical = {
+        'محرم': 'محرم',
+        'صفر': 'صفر',
+        'ربيع الاول': 'ربيع الأول',
+        'ربيع الاخر': 'ربيع الآخر',
+        'ربيع الثاني': 'ربيع الثاني',
+        'جمادي الاولي': 'جمادى الأولى',
+        'جمادي الاول': 'جمادى الأولى',
+        'جمادي الاخره': 'جمادى الآخرة',
+        'جمادي الثاني': 'جمادى الآخرة',
+        'جمادي الثانيه': 'جمادى الآخرة',
+        'رجب': 'رجب',
+        'شعبان': 'شعبان',
+        'رمضان': 'رمضان',
+        'شوال': 'شوال',
+        'ذو القعده': 'ذو القعدة',
+        'ذي القعده': 'ذو القعدة',
+        'ذو الحجه': 'ذو الحجة',
+        'ذي الحجه': 'ذو الحجة'
+      };
+
+      const dayCanonical = {
+        'الاحد': 'الأحد',
+        'الاثنين': 'الإثنين',
+        'الثلاثاء': 'الثلاثاء',
+        'الاربعاء': 'الأربعاء',
+        'الخميس': 'الخميس',
+        'الجمعه': 'الجمعة',
+        'السبت': 'السبت'
+      };
+
+      const gregCanonical = {
+        'يناير': 'يناير', 'فبراير': 'فبراير', 'مارس': 'مارس', 'ابريل': 'أبريل',
+        'مايو': 'مايو', 'يونيو': 'يونيو', 'يوليو': 'يوليو', 'اغسطس': 'أغسطس',
+        'سبتمبر': 'سبتمبر', 'اكتوبر': 'أكتوبر', 'نوفمبر': 'نوفمبر', 'ديسمبر': 'ديسمبر'
+      };
+
       let dayKey = '', label = '';
-      const gregMatch = norm.match(/(\d{1,2})\s+(يناير|فبراير|مارس|أبريل|ابريل|مايو|يونيو|يوليو|أغسطس|اغسطس|سبتمبر|أكتوبر|اكتوبر|نوفمبر|ديسمبر)\s+(\d{4})/);
+
+      // 1) التاريخ الميلادي النصي
+      const gregRegex = /(\d{1,2})\s+(يناير|فبراير|مارس|ابريل|مايو|يونيو|يوليو|اغسطس|سبتمبر|اكتوبر|نوفمبر|ديسمبر)\s+(\d{4})/;
+      const gregMatch = norm.match(gregRegex);
       if (gregMatch) {
-        const d = String(parseInt(gregMatch[1], 10)).padStart(2, '0'), mo = String(monthsMap[gregMatch[2]]).padStart(2, '0'), y = gregMatch[3];
+        const d = String(parseInt(gregMatch[1], 10)).padStart(2, '0');
+        const mo = String(monthsMap[gregMatch[2]]).padStart(2, '0');
+        const y = gregMatch[3];
         dayKey = `${y}-${mo}-${d}`;
       }
+
+      // 2) التاريخ الميلادي الرقمي (YYYY-MM-DD أو YYYY/MM/DD)
       if (!dayKey) {
         const dNum = norm.match(/(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
-        if (dNum) dayKey = `${dNum[1]}-${String(parseInt(dNum[2], 10)).padStart(2, '0')}-${String(parseInt(dNum[3], 10)).padStart(2, '0')}`;
+        if (dNum) {
+          dayKey = `${dNum[1]}-${String(parseInt(dNum[2], 10)).padStart(2, '0')}-${String(parseInt(dNum[3], 10)).padStart(2, '0')}`;
+        }
       }
-      const hijriMatch = norm.match(/(الأحد|الاحد|الإثنين|الاثنين|الثلاثاء|الأربعاء|الاربعاء|الخميس|الجمعة|السبت)?[,،\s]*(\d{1,2}\s+(?:محرم|صفر|ربيع الأول|ربيع الآخر|ربيع الثاني|جمادى الأولى|جمادى الآخرة|جمادى الثاني|رجب|شعبان|رمضان|شوال|ذو القعدة|ذو الحجة)\s+\d{4}\s*هـ?)/);
-      if (hijriMatch) label = `${hijriMatch[1] ? hijriMatch[1] + '، ' : ''}${hijriMatch[2].trim()}${gregMatch ? ` (${gregMatch[0]} م)` : ''}`;
-      if (!dayKey) { const now = new Date(); dayKey = now.toISOString().slice(0, 10); }
-      if (!label) label = gregMatch ? `${gregMatch[0]} م` : fileName.replace(/\.pdf$/i, '');
+
+      // 3) التاريخ الميلادي الرقمي (DD/MM/YYYY)
+      if (!dayKey) {
+        const dmy = norm.match(/(?:^|\D)(\d{1,2})[/-](\d{1,2})[/-](20\d{2})(?=\D|$)/);
+        if (dmy && +dmy[1] <= 31 && +dmy[2] <= 12) {
+          dayKey = `${dmy[3]}-${String(+dmy[2]).padStart(2, '0')}-${String(+dmy[1]).padStart(2, '0')}`;
+        }
+      }
+
+      // 4) اليوم والتاريخ الهجري (يدعم جميع الأشهر الهجرية بعد normalizeArabic)
+      const hijriRegex = /(الاحد|الاثنين|الثلاثاء|الاربعاء|الخميس|الجمعه|السبت)?[,،\s]*(\d{1,2})\s+(محرم|صفر|ربيع\s+(?:الاول|الاخر|الثاني)|جمادي\s+(?:الاولي|الاول|الاخره|الثاني|الثانيه)|رجب|شعبان|رمضان|شوال|(?:ذو|ذي)\s+(?:القعده|الحجه))\s+(\d{4})\s*(?:هـ|ه)?/;
+      const hijriMatch = norm.match(hijriRegex);
+
+      const gregText = gregMatch
+        ? `${parseInt(gregMatch[1], 10)} ${gregCanonical[gregMatch[2]] || gregMatch[2]} ${gregMatch[3]} م`
+        : '';
+
+      if (hijriMatch) {
+        const dayName = hijriMatch[1] ? (dayCanonical[hijriMatch[1]] || hijriMatch[1]) : '';
+        const hDay = parseInt(hijriMatch[2], 10);
+        const hMonthNorm = hijriMatch[3].replace(/\s+/g, ' ').trim();
+        const hMonth = hijriCanonical[hMonthNorm] || hMonthNorm;
+        const hYear = hijriMatch[4];
+        label = `${dayName ? dayName + '، ' : ''}${hDay} ${hMonth} ${hYear} هـ${gregText ? ` (${gregText})` : ''}`;
+      }
+
+      if (!dayKey) {
+        const now = new Date();
+        dayKey = now.toISOString().slice(0, 10);
+      }
+
+      if (!label) {
+        const standaloneDay = norm.match(/\b(الاحد|الاثنين|الثلاثاء|الاربعاء|الخميس|الجمعه|السبت)\b/);
+        const dayName = standaloneDay ? (dayCanonical[standaloneDay[1]] || standaloneDay[1]) : '';
+        if (gregText) {
+          label = `${dayName ? dayName + '، ' : ''}${gregText}`;
+        } else {
+          label = (fileName || 'تقرير حضوري').replace(/\.pdf$/i, '');
+        }
+      }
+
       return { dayKey, label };
     }
 
@@ -3474,52 +3567,85 @@
           const nextY = k < idEntries.length - 1 ? idEntries[k + 1].y : entry.y - 38;
           const topBound = Math.min(entry.y + 30, (entry.y + prevY) / 2 + 2);
           const bottomBound = Math.max(entry.y - 30, (entry.y + nextY) / 2 - 2);
-          // لا نستخدم نطاقاً رأسياً واسعاً حول رقم الهوية؛ فقد يضم كلمات من سجل مجاور.
-          // صف الجدول نفسه يحتوي رقم الهوية وأوقات الحضور ووصف الاستئذان في العمود الأخير.
-          const rowLine = rows[entry.ri];
-          // اجمع عناصر السطر بحسب خط الأساس حول رقم الهوية مباشرة، لا بحسب
-          // مجموعة الصفوف العامة؛ بعض ملفات حضوري تضع وصف الحالة في العمود
-          // الأيسر بإزاحة رأسية طفيفة في PDF.js فينفصل عن صف رقم الهوية.
-          const blockItems = items.filter((it) => Math.abs(it.y - entry.y) <= 5);
-          const blockText = normalizeArabic(blockItems.map((it) => it.str).join(' '));
-          const nameCandidates = blockItems.filter((it) => /[\u0600-\u06FF]{2,}/.test(it.str) && !/غياب|غائب|اجازة|إجازة|شخصي|طارئ|مهمه|مهمة|مرضية|اضطرارية|مقررات|رات|ثانوية|متوسطة|ابتدائية/.test(normalizeArabic(it.str)));
+          // ضم كل العناصر الواقعة رأسياً ضمن نطاق هذا السجل (من منتصف المسافة للسجل السابق حتى التالي)
+          // لضمان التقاط العمود الأخير (الغياب، الإجازة، الاستئذان، الانصراف المبكر) حتى لو كان منزاحاً رأسياً.
+          const blockItems = items.filter((it) => it.y <= topBound && it.y >= bottomBound);
+          blockItems.sort((a, b) => Math.abs(b.y - a.y) > 6 ? b.y - a.y : b.x - a.x);
+          const blockTextRaw = blockItems.map((it) => it.str).join(' ');
+          const blockText = normalizeArabic(blockTextRaw);
+          const blockTextCompact = blockText.replace(/\s+/g, '');
+
+          const nameCandidates = blockItems.filter((it) => /[\u0600-\u06FF]{2,}/.test(it.str) && !/غياب|غائب|اجازة|إجازة|شخصي|طارئ|مهمه|مهمة|مرضية|اضطرارية|استئذان|تكليف|مقررات|رات|ثانوية|متوسطة|ابتدائية|رسمي|عن\s*بعد/.test(normalizeArabic(it.str)));
           let name = knownNamesById[entry.id] || nameCandidates.map((x) => x.str).join(' ').replace(/\s+/g, ' ').trim() || `معلم (${entry.id})`;
-          const statusFromText = detectAttendanceStatus(blockText);
-          const permissionType = statusFromText === 'present' ? detectPermissionType(blockText) : '';
+
+          // فحص الغياب والإجازة على النص الكامل والمضغوط (لمعالجة الكلمات المقطّعة في PDF.js)
+          let statusFromText = detectAttendanceStatus(blockText);
+          if (statusFromText === 'present') {
+            if (/غياب|غائب/.test(blockTextCompact)) statusFromText = 'absent';
+            else if (/اجازه|سنويه|مرضيه|اضطراريه/.test(blockTextCompact)) statusFromText = 'leave';
+          }
+
+          let permissionType = statusFromText === 'present' ? detectPermissionType(blockText) : '';
+          if (statusFromText === 'present' && !permissionType) {
+            if (/شخصي/.test(blockTextCompact) && /طارئ/.test(blockTextCompact)) permissionType = 'شخصي - طارئ';
+            else if (/طارئ/.test(blockTextCompact)) permissionType = 'طارئ';
+            else if (/شخصي/.test(blockTextCompact)) permissionType = 'شخصي';
+            else if (/استئذان/.test(blockTextCompact)) permissionType = 'شخصي';
+            else if (/مهمهعمل|تكليف/.test(blockTextCompact)) permissionType = 'مهمة عمل / تكليف';
+          }
           const hasPerm = !!permissionType;
 
           let checkIn = '', checkOut = '', pdfLate = 0, pdfEarly = 0, status = 'present', leaveLabel = '';
           if (statusFromText === 'absent') {
-            status = 'absent'; leaveLabel = /غير\s+رسمي/.test(blockText) ? 'غياب غير رسمي' : 'غياب';
+            status = 'absent'; leaveLabel = /غير\s*رسمي/.test(blockText) ? 'غياب غير رسمي' : 'غياب';
           } else if (statusFromText === 'leave') {
-            status = 'leave'; leaveLabel = /سنويه/.test(blockText) ? 'إجازة سنوية' : (/مرضيه/.test(blockText) ? 'إجازة مرضية' : (/اضطراريه/.test(blockText) ? 'إجازة اضطرارية' : 'إجازة'));
+            status = 'leave'; leaveLabel = /سنويه/.test(blockTextCompact) ? 'إجازة سنوية' : (/مرضيه/.test(blockTextCompact) ? 'إجازة مرضية' : (/اضطراريه/.test(blockTextCompact) ? 'إجازة اضطرارية' : 'إجازة'));
           } else {
-            const timeTokens = blockItems.map((it) => ({ ...it, t: detectTimeFromText(it.str) })).filter((it) => it.t !== null).sort((a, b) => a.x - b.x);
-            if (timeTokens.length >= 2) {
-              const clockCandidates = [];
-              const durCandidates = [];
-              for (const tk of timeTokens) {
-                const m = timeToMins(tk.t);
-                const isClockRange = m >= 300 && m <= 1080;
-                const isZeroOrShortDur = m <= 240 && tk.x > colBounds.checkOut;
-                if (isZeroOrShortDur && isLikelyDurationStr(tk.t)) durCandidates.push(tk);
-                else if (isClockRange) clockCandidates.push(tk);
-                else durCandidates.push(tk);
+            const timeTokens = blockItems.map((it) => ({ ...it, t: detectTimeFromText(it.str) })).filter((it) => it.t !== null);
+            const clockCandidates = [];
+            const durCandidates = [];
+            for (const tk of timeTokens) {
+              const m = timeToMins(tk.t);
+              // أوقات البصمة الرسمية تقع عادة بين 05:00 (300 د) و 18:00 (1080 د)
+              if (m >= 300 && m <= 1080) clockCandidates.push(tk);
+              // مدد التأخر والانصراف المبكر تقع غالباً بين 00:00 و 04:59 (أقل من 300 د)
+              else if (m >= 0 && m < 300) durCandidates.push(tk);
+            }
+
+            if (clockCandidates.length >= 2) {
+              const byMins = clockCandidates.slice().sort((a, b) => timeToMins(a.t) - timeToMins(b.t));
+              checkIn = byMins[0].t;
+              checkOut = normalizeCheckOut24(byMins[byMins.length - 1].t);
+            } else if (clockCandidates.length === 1) {
+              checkIn = clockCandidates[0].t;
+            }
+
+            // ترتيب مدد التأخر والانصراف المبكر حسب موضعها الأفقي x (من اليمين لليسار في جدول RTL)
+            const durSortedRTL = durCandidates.slice().sort((a, b) => b.x - a.x);
+            if (durSortedRTL.length >= 2) {
+              pdfLate = parseDurationToMinutes(durSortedRTL[0].t);
+              pdfEarly = parseDurationToMinutes(durSortedRTL[durSortedRTL.length - 1].t);
+            } else if (durSortedRTL.length === 1) {
+              const dVal = parseDurationToMinutes(durSortedRTL[0].t);
+              const shiftStartM = timeToMins(state.settings.shiftStart) ?? 405;
+              const shiftEndM = timeToMins(state.settings.shiftEnd) ?? 795;
+              const inM = timeToMins(checkIn);
+              const outM = timeToMins(checkOut);
+              if (outM !== null && outM < shiftEndM && (inM === null || inM <= shiftStartM)) {
+                pdfEarly = dVal;
+              } else if (inM !== null && inM > shiftStartM) {
+                pdfLate = dVal;
+              } else {
+                pdfEarly = dVal;
               }
-              if (clockCandidates.length >= 2) {
-                const byMins = clockCandidates.slice().sort((a, b) => timeToMins(a.t) - timeToMins(b.t));
-                checkIn = byMins[0].t; checkOut = normalizeCheckOut24(byMins[byMins.length - 1].t);
-              } else if (clockCandidates.length === 1) {
-                checkIn = clockCandidates[0].t;
-              }
-              if (durCandidates.length >= 2) {
-                pdfLate = parseDurationToMinutes(durCandidates[0].t);
-                pdfEarly = parseDurationToMinutes(durCandidates[durCandidates.length - 1].t);
-              } else if (durCandidates.length === 1) {
-                const dVal = parseDurationToMinutes(durCandidates[0].t);
-                const inM = timeToMins(checkIn);
-                if (inM !== null && inM > (timeToMins(state.settings.shiftStart) ?? 405)) pdfLate = dVal;
-                else pdfEarly = dVal;
+            }
+
+            // احتياطي ذكي: إذا وُجد وقت انصراف أقل من نهاية الدوام ولم يُقرأ رقم الانصراف المبكر من العمود
+            if (pdfEarly === 0 && checkOut) {
+              const outM = timeToMins(checkOut);
+              const shiftEndM = timeToMins(state.settings.shiftEnd) ?? 795;
+              if (outM !== null && outM < shiftEndM) {
+                pdfEarly = shiftEndM - outM;
               }
             }
             if (hasPerm) leaveLabel = permissionType;
@@ -3548,34 +3674,34 @@
 
     function handlePasteAnalyze() {
       const raw = document.getElementById('pasteRawText').value.trim();
-      if (!raw) { showToast('يرجى لصق نص التقرير أولاً.', 'warning'); return; }
-      const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-      const records = [];
-      let serial = 1;
+      if (!raw) { showToast('يرجى لصق مصفوفة حضوري أولاً.', 'warning'); return; }
+      const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const records = [], seenIds = new Set(); let serial = 1;
       for (const line of lines) {
         const clean = normalizeArabic(line);
-        const idMatch = clean.match(/\b(1\d{9})\b/);
-        if (!idMatch) continue;
-        const times = (clean.match(/\b\d{1,2}:\d{2}\b/g) || []).slice(0, 4);
-        const statusFromText = detectAttendanceStatus(clean);
-        const permissionType = statusFromText === 'present' ? detectPermissionType(clean) : '';
-        const hasPerm = !!permissionType;
-        let name = clean.replace(idMatch[1], '').replace(/\b\d{1,2}:\d{2}\b/g, '').replace(/غياب|اجازة سنوية|اجازة مرضية|شخصي - طارئ/g, '').replace(/\s+/g, ' ').trim().slice(0, 35) || `معلم ${serial}`;
-        records.push({
-          rowId: `paste_${idMatch[1]}_${serial}`, serial: serial++, name, id: idMatch[1],
-          status: statusFromText,
-          checkIn: times[0] || '', checkOut: normalizeCheckOut24(times[1] || ''),
-          pdfLate: times[2] ? parseDurationToMinutes(times[2]) : 0, pdfEarly: times[3] ? parseDurationToMinutes(times[3]) : 0,
-          schoolIn: state.settings.defaultSchool, schoolOut: state.settings.defaultSchool,
-          leaveLabel: statusFromText === 'absent' ? (/غير\s+رسمي/.test(clean) ? 'غياب غير رسمي' : (/رسمي/.test(clean) ? 'غياب رسمي' : 'غياب')) : (statusFromText === 'leave' ? 'اجازة' : (hasPerm ? permissionType : '')),
-          hasPermission: statusFromText === 'present' && hasPerm, permType: statusFromText === 'present' && hasPerm ? permissionType : '',
-          permFrom: '', permTo: '', permMinsOverride: null, permIsMidday: false, notes: 'مستورد نصياً',
-        });
+        const matches = [...clean.matchAll(/(?:^|\D)(1\d{9})(?=\D|$)/g)];
+        if (matches.length !== 1) continue;
+        const id = matches[0][1]; if (seenIds.has(id)) continue; seenIds.add(id);
+        const status = detectAttendanceStatus(clean);
+        const permissionType = status === 'present' ? detectPermissionType(clean) : '';
+        const times = (clean.match(/\b\d{1,2}:\d{2}\b/g) || []).map(normalizeTime).filter(Boolean);
+        const clockTimes = times.filter(t => { const m=timeToMins(t); return m >= 300 && m <= 960; });
+        const durationTimes = times.filter(t => { const m=timeToMins(t); return m >= 0 && m <= 240; });
+        const checkIn = status === 'present' ? (clockTimes.find(t => timeToMins(t) <= 540) || '') : '';
+        const checkOut = status === 'present' ? normalizeCheckOut24(clockTimes.find(t => timeToMins(t) > 540) || '') : '';
+        const duration = durationTimes.length ? parseDurationToMinutes(durationTimes[0]) : 0;
+        const lateMins = checkIn && timeToMins(checkIn) > (timeToMins(state.settings.shiftStart) ?? 405) ? duration : 0;
+        const earlyMins = lateMins ? (durationTimes.length > 1 ? parseDurationToMinutes(durationTimes[1]) : 0) : duration;
+        const pos = clean.indexOf(id), before = clean.slice(0,pos), after = clean.slice(pos+id.length);
+        const cleanName = v => v.replace(/\b\d{1,2}:\d{2}\b/g,' ').replace(/غياب|غائب|اجازه(?: سنويه| مرضيه| اضطراريه)?|شخصي|طارئ|مهمه عمل|تكليف|ثانويه|متوسطه|ابتدائيه|مسارات/g,' ').replace(/\s+/g,' ').trim();
+        let name = cleanName(before).replace(/^\d+\s*/, '').trim(); if (!/[\u0600-\u06FF]{2}/.test(name)) name=cleanName(after); if (!/[\u0600-\u06FF]{2}/.test(name)) name=`معلم (${id})`;
+        const leaveLabel = status === 'absent' ? 'غياب' : status === 'leave' ? (/سنويه/.test(clean)?'إجازة سنوية':/مرضيه/.test(clean)?'إجازة مرضية':/اضطراريه/.test(clean)?'إجازة اضطرارية':'إجازة') : permissionType;
+        records.push({rowId:`matrix_${id}_${serial}`,serial:serial++,name,id,status,checkIn,checkOut,pdfLate:status==='present'?lateMins:0,pdfEarly:status==='present'?earlyMins:0,schoolIn:state.settings.defaultSchool,schoolOut:state.settings.defaultSchool,leaveLabel,hasPermission:status==='present'&&!!permissionType,permType:status==='present'?permissionType:'',permFrom:'',permTo:'',permMinsOverride:null,permIsMidday:false,notes:'مستورد من مصفوفة حضوري - مطابقة برقم الهوية'});
       }
-      if (!records.length) { showToast('لم يتم العثور على صفوف تحتوي على رقم هوية من 10 أرقام.', 'error'); return; }
-      const meta = extractDateMetadataFromText(raw, 'تقرير نصي');
-      pendingImports = [{ dayKey: meta.dayKey, label: meta.label, schoolName: state.settings.defaultSchool, sourceFile: 'لصق نصي', isSample: false, shiftStart: state.settings.shiftStart, shiftEnd: state.settings.shiftEnd, records }];
-      renderParsedPreview();
+      if (!records.length) { showToast('لم أتعرف على صفوف صالحة. تأكد أن كل صف يحتوي رقم هوية من 10 أرقام.', 'error'); return; }
+      const meta=extractDateMetadataFromText(raw,'مصفوفة حضوري');
+      pendingImports=[{dayKey:meta.dayKey,label:meta.label,schoolName:state.settings.defaultSchool,sourceFile:'مصفوفة حضوري الملصوقة',isSample:false,shiftStart:state.settings.shiftStart,shiftEnd:state.settings.shiftEnd,records}];
+      renderParsedPreview(); showToast(`تم تحليل ${records.length} صفاً. راجع المعاينة قبل الاعتماد.`, 'success');
     }
 
     function renderParsedPreview() {
