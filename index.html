@@ -1338,7 +1338,7 @@
                 &lt;button onclick=&quot;resetForm()&quot; class=&quot;px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-xs font-bold transition cursor-pointer&quot;&gt;
                     مسح الحقول
                 &lt;/button&gt;
-                &lt;button id=&quot;eaChildSend&quot; onclick=&quot;parent.sendElectronicAccountability()&quot; class=&quot;px-3 py-1.5 rounded-lg bg-violet-700 text-white text-xs font-bold disabled:opacity-50&quot;&gt;إرسال للمعلم&lt;/button&gt;
+                &lt;button id=&quot;eaChildSend&quot; onclick=&quot;parent.sendElectronicAccountability()&quot; class=&quot;px-3 py-1.5 rounded-lg bg-violet-700 text-white text-xs font-bold disabled:opacity-50&quot;&gt;💾 حفظ وإرسال للمعلم&lt;/button&gt;
                 &lt;button onclick=&quot;parent.openEAAdmin()&quot; class=&quot;px-3 py-1.5 rounded-lg bg-slate-700 text-white text-xs font-bold&quot;&gt;المرسلة والمكتملة&lt;/button&gt;
                 &lt;button onclick=&quot;printCurrentAccountability()&quot; class=&quot;px-4 py-1.5 bg-teal-700 hover:bg-teal-800 text-white rounded-lg text-xs font-bold shadow-sm transition flex items-center gap-1.5 cursor-pointer&quot;&gt;
                     &lt;svg class=&quot;w-4 h-4&quot; fill=&quot;none&quot; stroke=&quot;currentColor&quot; viewBox=&quot;0 0 24 24&quot;&gt;&lt;path stroke-linecap=&quot;round&quot; stroke-linejoin=&quot;round&quot; stroke-width=&quot;2&quot; d=&quot;M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z&quot;&gt;&lt;/path&gt;&lt;/svg&gt;
@@ -5253,11 +5253,10 @@ async function sendElectronicAccountability(){
  eaSendBusy=true;frame.contentWindow.setElectronicSendBusy(true);
  try{
   let session;
-  try{session=await EA.role('admin');}catch(e){await openEAAdmin('سجّل الدخول بحساب المسؤول، ثم ارجع إلى النموذج واضغط إرسال المساءلة.');return;}
-  if(!confirm('إرسال المساءلة إلى '+draft.teacherName+'؟ ستظهر في حساب المعلم المخصص للمساءلات.'))return;
+  try{session=await EA.role('admin');}catch(e){await openEAAdmin('سجّل الدخول بحساب المسؤول، ثم ارجع إلى النموذج واضغط حفظ وإرسال للمعلم.');return;}
   const ref=await EA.db().collection(EA.COL).add({...draft,status:'sent',response:'',createdBy:session.user.uid,createdAt:firebase.firestore.FieldValue.serverTimestamp(),respondedAt:null,respondedBy:null});
   frame.contentWindow.loadElectronicAccountability({...draft,key:ref.id,status:'sent',response:''});
-  frame.contentWindow.showToast('تم إرسال المساءلة بنجاح');
+  frame.contentWindow.showToast('تم حفظ المساءلة وإرسالها للمعلم بنجاح');
   await openEAAdmin();setEAAdminFilter('sent');
  }catch(e){frame.contentWindow.showToast(EA.err(e));}
  finally{eaSendBusy=false;frame.contentWindow.setElectronicSendBusy(false);}
