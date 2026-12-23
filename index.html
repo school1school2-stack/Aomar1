@@ -601,7 +601,10 @@
           <div class="rounded-xl bg-cyan-50 border border-cyan-200 p-3 text-xs text-cyan-900 leading-7"><strong>مصفوفة توزيع حالات المعلمين</strong><br>انسخ جدول المعلمين من تقرير حضوري PDF والصقه هنا. تتم مطابقة كل صف برقم الهوية (10 أرقام) أولاً، ثم قراءة الغياب والإجازة والاستئذان وأوقات الحضور والانصراف والتأخر والانصراف المبكر. لا تتم المطابقة بالاسم وحده.<br><span class="text-[11px]">يفضّل أن يحتوي كل صف على رقم هوية واحد.</span></div>
           <div id="matrixDayBanner" class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700">
             <span id="matrixDayBannerLabel">📅 اليوم المحدد: -</span>
-            <span id="matrixSavedBadge" class="rounded-full bg-slate-200 px-2.5 py-0.5 text-[10px] font-bold text-slate-600">لا توجد مصفوفة محفوظة</span>
+            <div class="flex flex-wrap items-center gap-2">
+              <span id="matrixSavedBadge" class="rounded-full bg-slate-200 px-2.5 py-0.5 text-[10px] font-bold text-slate-600">لا توجد مصفوفة محفوظة</span>
+              <button type="button" onclick="copyCurrentDayMatrix()" class="inline-flex items-center gap-1 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 px-2.5 py-1 text-[10px] font-bold text-slate-700 transition cursor-pointer" title="نسخ المصفوفة المحفوظة">📋 نسخ المصفوفة</button>
+            </div>
           </div>
           <textarea id="pasteRawText" rows="11" oninput="saveDraftMatrixForActiveDay()" placeholder="الصق هنا جدول حضوري المنسوخ من PDF..." class="w-full rounded-2xl border border-slate-300 p-3 text-xs leading-relaxed focus:border-huduri-600 focus:outline-none focus:ring-2 focus:ring-huduri-500/20"></textarea>
           <div class="flex flex-wrap items-center gap-2">
@@ -3294,6 +3297,19 @@
       saveState();
       loadMatrixForDay(dk);
       showToast('تم حفظ المصفوفة في هذا اليوم بنجاح.', 'success');
+    }
+
+    function copyCurrentDayMatrix() {
+      const box = document.getElementById('pasteRawText');
+      const dk = state.activeDayKey;
+      const savedText = (box && box.value.trim())
+        ? box.value
+        : ((state.days[dk] && typeof state.days[dk].rawMatrix === 'string') ? state.days[dk].rawMatrix : '');
+      if (!savedText.trim()) {
+        showToast('لا توجد مصفوفة لنسخها في هذا اليوم.', 'warning');
+        return;
+      }
+      copyText(savedText, 'تم نسخ المصفوفة المحفوظة بنجاح!');
     }
 
     function clearCurrentDayMatrix() {
