@@ -1028,19 +1028,19 @@
     </div>
   </div>
 
-  <div id="monthlyAccountabilityModal" class="hidden fixed inset-0 z-[90] bg-slate-950/70 p-2 sm:p-5 no-print">
-    <div class="mx-auto flex h-full max-w-7xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
-      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-violet-50 px-4 py-3">
+  <div id="monthlyAccountabilityModal" class="hidden fixed inset-0 z-[100] bg-white no-print" style="height:100dvh;width:100%;overflow:hidden">
+    <div class="flex h-full w-full flex-col overflow-hidden bg-white">
+      <div class="flex shrink-0 items-center justify-between gap-2 border-b border-violet-200 bg-violet-50 px-3 py-2">
         <div>
           <h2 class="text-sm font-extrabold text-violet-950">📄 نموذج المساءلة</h2>
-          <p class="mt-1 text-[11px] text-slate-600">اختر المعلم وتنسيق 6 أو 8 صفوف واطبع مباشرة من داخل حضوري.</p>
+          <p class="mt-1 text-[11px] text-slate-600">اختر المعلم واطبع، ثم اختر التالي دون إغلاق النافذة.</p>
         </div>
         <div class="flex items-center gap-2">
           
           <button type="button" onclick="closeMonthlyAccountability()" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700">إغلاق ✕</button>
         </div>
       </div>
-      <div class="min-h-0 flex-1 bg-slate-100 p-1 sm:p-2">
+      <div class="min-h-0 flex-1 bg-slate-100">
         <iframe id="accountabilityFormFrame" srcdoc="&lt;!DOCTYPE html&gt;
 &lt;html lang=&quot;ar&quot; dir=&quot;rtl&quot;&gt;
 &lt;head&gt;
@@ -1243,6 +1243,14 @@
             #postTableSections &gt; div { margin-top: 5px !important; margin-bottom: 5px !important; }
             #document-content footer { margin-top: 4px !important; padding-top: 4px !important; }
         }
+        @media screen and (max-width: 820px) {
+            .a4-page { width: 100%; padding: 7px; margin: 6px 0; border-radius: 0; }
+            .official-table { table-layout: fixed; }
+            .official-table th, .official-table td { overflow-wrap: anywhere; }
+            .table-input { min-width: 0; font-size: 12px; }
+            #violationsTable th { padding-left: 2px; padding-right: 2px; }
+            #document-content .form-input { min-width: 0; }
+        }
     &lt;/style&gt;
 &lt;/head&gt;
 &lt;body class=&quot;pb-10&quot;&gt;
@@ -1253,7 +1261,7 @@
             &lt;div class=&quot;flex items-center gap-2&quot;&gt;
                 &lt;div class=&quot;w-8 h-8 rounded-full bg-teal-700 flex items-center justify-center text-white font-bold text-sm&quot;&gt;م&lt;/div&gt;
                 &lt;div&gt;
-                    &lt;h1 class=&quot;text-sm font-bold text-gray-800&quot;&gt;نظام مساءلة حضوري التفاعلي (صفحات A4 متعددة)&lt;/h1&gt;
+                    &lt;h1 class=&quot;text-sm font-bold text-gray-800&quot;&gt;مساءلة حضوري&lt;/h1&gt;
                     &lt;p class=&quot;text-xs text-gray-500&quot;&gt;ثانوية الأمير عبد المجيد بن عبد العزيز&lt;/p&gt;
                 &lt;/div&gt;
             &lt;/div&gt;
@@ -1266,17 +1274,15 @@
                 &lt;button onclick=&quot;resetForm()&quot; class=&quot;px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-xs font-bold transition cursor-pointer&quot;&gt;
                     مسح الحقول
                 &lt;/button&gt;
-                &lt;button onclick=&quot;window.print()&quot; class=&quot;px-4 py-1.5 bg-teal-700 hover:bg-teal-800 text-white rounded-lg text-xs font-bold shadow-sm transition flex items-center gap-1.5 cursor-pointer&quot;&gt;
+                &lt;button onclick=&quot;printCurrentAccountability()&quot; class=&quot;px-4 py-1.5 bg-teal-700 hover:bg-teal-800 text-white rounded-lg text-xs font-bold shadow-sm transition flex items-center gap-1.5 cursor-pointer&quot;&gt;
                     &lt;svg class=&quot;w-4 h-4&quot; fill=&quot;none&quot; stroke=&quot;currentColor&quot; viewBox=&quot;0 0 24 24&quot;&gt;&lt;path stroke-linecap=&quot;round&quot; stroke-linejoin=&quot;round&quot; stroke-width=&quot;2&quot; d=&quot;M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z&quot;&gt;&lt;/path&gt;&lt;/svg&gt;
-                    طباعة جميع الصفحات (A4)
+                    طباعة المساءلة (A4)
                 &lt;/button&gt;
             &lt;/div&gt;
         &lt;/div&gt;
-    &lt;/div&gt;
-
     &lt;!-- اختيار المعلم من بيانات نظام حضوري --&gt;
-    &lt;div class=&quot;no-print max-w-5xl mx-auto px-3 mb-3&quot;&gt;
-        &lt;div class=&quot;rounded-xl border border-violet-200 bg-violet-50 p-3 shadow-sm&quot;&gt;
+    &lt;div class=&quot;max-w-5xl mx-auto mt-2&quot;&gt;
+        &lt;div class=&quot;rounded-xl border border-violet-200 bg-violet-50 p-2&quot;&gt;
             &lt;label for=&quot;accountabilityTeacherSelect&quot; class=&quot;block text-xs font-extrabold text-violet-950 mb-1&quot;&gt;اختيار المعلم من سجلات حضوري&lt;/label&gt;
             &lt;div class=&quot;flex flex-wrap gap-2&quot;&gt;
               &lt;select id=&quot;accountabilityTeacherSelect&quot; class=&quot;min-w-0 flex-1 rounded-lg border border-violet-300 bg-white px-3 py-2 text-sm font-bold text-slate-800&quot; onchange=&quot;loadSelectedAccountabilityTeacher()&quot;&gt;
@@ -1286,6 +1292,8 @@
             &lt;/div&gt;
             &lt;p id=&quot;accountabilityDataStatus&quot; class=&quot;mt-1 text-[10px] text-violet-800&quot;&gt;افتح النموذج من داخل نظام حضوري لتصل بيانات المعلمين تلقائياً.&lt;/p&gt;
         &lt;/div&gt;
+    &lt;/div&gt;
+
     &lt;/div&gt;
 
     &lt;!-- Main A4 Printable Document --&gt;
@@ -1783,28 +1791,41 @@
 
         function requestAccountabilityTeachers() {
             try {
+                if (window.parent !== window &amp;&amp; typeof window.parent.sendAccountabilityTeachers === &#x27;function&#x27;) {
+                    window.parent.sendAccountabilityTeachers();
+                    return;
+                }
                 if (window.parent &amp;&amp; window.parent !== window) {
                     window.parent.postMessage({ type: &#x27;HUDURI_ACCOUNTABILITY_READY&#x27; }, PARENT_ORIGIN);
                 }
             } catch (e) {}
         }
 
-        window.addEventListener(&#x27;message&#x27;, function(event) {
-            if (event.origin !== PARENT_ORIGIN) return;
-            const data = event.data || {};
-            if (data.type !== &#x27;HUDURI_ACCOUNTABILITY_DATA&#x27; || !Array.isArray(data.teachers)) return;
+        const teacherKey = t =&gt; String(t.key || t.id || t.name || &#x27;&#x27;);
+        function receiveAccountabilityTeachers(teachers) {
+            if (!Array.isArray(teachers)) return;
             const select = document.getElementById(&#x27;accountabilityTeacherSelect&#x27;);
             const status = document.getElementById(&#x27;accountabilityDataStatus&#x27;);
-            const previous = accountabilityTeachers[Number(select.value)];
-            const previousId = previous &amp;&amp; String(previous.id || &#x27;&#x27;);
-            accountabilityTeachers = data.teachers;
-            select.innerHTML = &#x27;&lt;option value=&quot;&quot;&gt;— اختر المعلم —&lt;/option&gt;&#x27; +
-                accountabilityTeachers.map((t, i) =&gt; `&lt;option value=&quot;${i}&quot;&gt;${escapeAccountabilityText(t.name)}${t.id ? &#x27; — &#x27; + escapeAccountabilityText(t.id) : &#x27;&#x27;}&lt;/option&gt;`).join(&#x27;&#x27;);
-            if (previousId) {
-                const nextIndex = accountabilityTeachers.findIndex(t =&gt; String(t.id || &#x27;&#x27;) === previousId);
-                if (nextIndex &gt;= 0) select.value = String(nextIndex);
+            const previous = select.value;
+            const next = teachers.map(t =&gt; [teacherKey(t), String(t.name || &#x27;&#x27;), String(t.id || &#x27;&#x27;)]);
+            const previousList = accountabilityTeachers.map(t =&gt; [teacherKey(t), String(t.name || &#x27;&#x27;), String(t.id || &#x27;&#x27;)]);
+            const emptyInitial = !accountabilityTeachers.length &amp;&amp; select.options[0]?.textContent.includes(&#x27;بانتظار&#x27;);
+            const listChanged = emptyInitial || JSON.stringify(next) !== JSON.stringify(previousList);
+            accountabilityTeachers = teachers;
+            if (listChanged) {
+                const options = [new Option(&#x27;— اختر المعلم —&#x27;, &#x27;&#x27;)];
+                teachers.forEach(t =&gt; options.push(new Option(String(t.name || &#x27;&#x27;) + (t.id ? &#x27; — &#x27; + t.id : &#x27;&#x27;), teacherKey(t))));
+                select.replaceChildren(...options);
+                select.value = teachers.some(t =&gt; teacherKey(t) === previous) ? previous : &#x27;&#x27;;
+                if (previous &amp;&amp; !select.value) loadSelectedAccountabilityTeacher();
             }
-            status.textContent = `تم تحميل بيانات ${accountabilityTeachers.length} معلماً من سجلات حضوري. يمكنك تبديل المعلم مباشرة من القائمة.`;
+            if (!select.value) status.textContent = &#x27;تم تحميل بيانات &#x27; + teachers.length + &#x27; معلماً. اختر المعلم من القائمة.&#x27;;
+        }
+
+        window.addEventListener(&#x27;message&#x27;, function(event) {
+            if (event.source !== window.parent || event.origin !== PARENT_ORIGIN) return;
+            const data = event.data || {};
+            if (data.type === &#x27;HUDURI_ACCOUNTABILITY_DATA&#x27;) receiveAccountabilityTeachers(data.teachers);
         });
 
         function escapeAccountabilityText(value) {
@@ -1814,6 +1835,12 @@
         function loadSelectedAccountabilityTeacher() {
             const select = document.getElementById(&#x27;accountabilityTeacherSelect&#x27;);
             const selectedValue = select.value;
+            if (window.parent !== window &amp;&amp; typeof window.parent.clearAccountabilityPrint === &#x27;function&#x27;) window.parent.clearAccountabilityPrint();
+            document.querySelectorAll(&#x27;#document-content textarea&#x27;).forEach(e =&gt; e.value = &#x27;&#x27;);
+            document.querySelectorAll(&#x27;#document-content input[type=&quot;checkbox&quot;]&#x27;).forEach(e =&gt; e.checked = false);
+            document.querySelectorAll(&#x27;#document-content #teacherName ~ input&#x27;).forEach(e =&gt; e.value = &#x27;&#x27;);
+            const infoRow = document.getElementById(&#x27;teacherName&#x27;).closest(&#x27;tr&#x27;);
+            if (infoRow) Array.from(infoRow.querySelectorAll(&#x27;input&#x27;)).slice(1,4).forEach(e =&gt; e.value = &#x27;&#x27;);
             const status = document.getElementById(&#x27;accountabilityDataStatus&#x27;);
             // اختيار الخيار الفارغ يمسح بيانات المعلم السابق فوراً، ولا يعيد اختيار أول معلم بالخطأ.
             if (selectedValue === &#x27;&#x27;) {
@@ -1826,11 +1853,11 @@
                 addRow();
                 if (total) { tbody.rows[0].insertBefore(total, tbody.rows[0].lastElementChild); total.rowSpan = 1; }
                 calculateTotals();
+                updateAccountabilityPrintLayout();
                 if (status) status.textContent = `تم تحميل ${accountabilityTeachers.length} معلماً. اختر معلماً من القائمة لتبديل البيانات دون إعادة تحميل الصفحة.`;
                 return;
             }
-            const selectedIndex = Number(selectedValue);
-            const teacher = Number.isInteger(selectedIndex) ? accountabilityTeachers[selectedIndex] : null;
+            const teacher = accountabilityTeachers.find(t =&gt; teacherKey(t) === selectedValue);
             if (!teacher) {
                 showToast(&#x27;تعذر العثور على بيانات المعلم المختار. اضغط تحديث القائمة.&#x27;);
                 return;
@@ -1864,6 +1891,7 @@
             if (firstRow &amp;&amp; total &amp;&amp; total.parentElement !== firstRow) firstRow.insertBefore(total, firstRow.children[4] || null);
             if (total) total.rowSpan = tbody.rows.length;
             calculateTotals();
+            updateAccountabilityPrintLayout();
             if (status) status.textContent = `المعلم الحالي: ${teacher.name || &#x27;غير محدد&#x27;} — يمكنك اختيار معلم آخر مباشرة من القائمة دون الخروج أو تحديث الصفحة.`;
             showToast(rows.length ? `تم تحميل ${rows.length} يوم مخالفة للمعلم` : &#x27;لا توجد مخالفات لهذا المعلم&#x27;);
         }
@@ -1886,6 +1914,15 @@
                 if (originalHeader) repeatHeading.appendChild(originalHeader.cloneNode(true));
             }
         }
+        function printCurrentAccountability() {
+            calculateTotals();
+            updateAccountabilityPrintLayout();
+            if (window.parent !== window &amp;&amp; typeof window.parent.printAccountabilitySnapshot === &#x27;function&#x27;) {
+                window.parent.printAccountabilitySnapshot();
+            } else {
+                window.print();
+            }
+        }
         window.addEventListener(&#x27;beforeprint&#x27;, updateAccountabilityPrintLayout);
         window.addEventListener(&#x27;afterprint&#x27;, () =&gt; {
             const postTable = document.getElementById(&#x27;postTableSections&#x27;);
@@ -1905,7 +1942,7 @@
     &lt;/script&gt;
 &lt;/body&gt;
 &lt;/html&gt;
-" title="نموذج المساءلة المدمج" class="h-full w-full rounded-lg border-0 bg-white" loading="lazy" allow="clipboard-read; clipboard-write"></iframe>
+" title="نموذج المساءلة المدمج" class="block h-full w-full border-0 bg-white" loading="eager" allow="clipboard-read; clipboard-write"></iframe>
       </div>
     </div>
   </div>
@@ -1940,16 +1977,71 @@
     function sendAccountabilityTeachers() {
       const frame = document.getElementById('accountabilityFormFrame');
       if (!frame?.contentWindow) return;
-      frame.contentWindow.postMessage({
-        type: 'HUDURI_ACCOUNTABILITY_DATA',
-        teachers: buildAccountabilityTeacherPayload()
-      }, ACCOUNTABILITY_ORIGIN);
+      const teachers = buildAccountabilityTeacherPayload();
+      try {
+        if (typeof frame.contentWindow.receiveAccountabilityTeachers === 'function') {
+          frame.contentWindow.receiveAccountabilityTeachers(teachers);
+          return;
+        }
+      } catch (e) {}
+      frame.contentWindow.postMessage({type: 'HUDURI_ACCOUNTABILITY_DATA', teachers}, ACCOUNTABILITY_ORIGIN);
     }
 
     window.addEventListener('message', event => {
-      if (event.origin !== ACCOUNTABILITY_ORIGIN) return;
+      if (event.origin !== ACCOUNTABILITY_ORIGIN || event.source !== document.getElementById('accountabilityFormFrame')?.contentWindow) return;
       if (event.data?.type === 'HUDURI_ACCOUNTABILITY_READY') sendAccountabilityTeachers();
     });
+
+    function clearAccountabilityPrint() {
+      document.getElementById('accountabilityPrintRoot')?.remove();
+      document.getElementById('accountabilityPrintStyles')?.remove();
+      document.body.classList.remove('accountability-printing');
+    }
+    window.addEventListener('afterprint', clearAccountabilityPrint);
+
+    function printAccountabilitySnapshot() {
+      clearAccountabilityPrint();
+      const frame = document.getElementById('accountabilityFormFrame');
+      const doc = frame?.contentDocument;
+      const editable = doc?.getElementById('document-content');
+      if (!editable) return;
+      const host = document.createElement('div');
+      host.id = 'accountabilityPrintRoot';
+      host.style.display = 'none';
+      const shadow = host.attachShadow({mode:'open'});
+      // Copy the form's styles into an isolated print surface, not into the dashboard.
+      doc.querySelectorAll('style, link[rel="stylesheet"]').forEach(node => shadow.appendChild(node.cloneNode(true)));
+      const base = document.createElement('style');
+      base.textContent = ':host { font:16px "Cairo","Tajawal",Arial,sans-serif; color:#1f2937; direction:rtl; } @media print { .a4-page { width:100% !important; padding:0 !important; margin:0 !important; } input,textarea { box-sizing:border-box; } }';
+      shadow.appendChild(base);
+      const copy = editable.cloneNode(true);
+      const controls = Array.from(editable.querySelectorAll('input,textarea,select'));
+      copy.querySelectorAll('input,textarea,select').forEach((el,i) => {
+        const original = controls[i];
+        if (!original) return;
+        el.value = original.value;
+        if (el.tagName === 'TEXTAREA') el.textContent = original.value;
+        if (el.tagName === 'INPUT') {
+          el.setAttribute('value', original.value);
+          el.checked = original.checked;
+          if (el.checked) el.setAttribute('checked',''); else el.removeAttribute('checked');
+        }
+      });
+      shadow.appendChild(copy);
+      const style = document.createElement('style');
+      style.id = 'accountabilityPrintStyles';
+      style.textContent = '@media print { @page { size:A4 portrait; margin:10mm; } html,body { display:block !important; width:auto !important; min-height:0 !important; height:auto !important; overflow:visible !important; margin:0 !important; padding:0 !important; } body.accountability-printing > :not(#accountabilityPrintRoot) { display:none !important; } body.accountability-printing > #accountabilityPrintRoot { display:block !important; width:100% !important; } }';
+      document.head.appendChild(style);
+      document.body.appendChild(host);
+      document.body.classList.add('accountability-printing');
+      try {
+        window.focus();
+        window.print();
+      } catch(e) {
+        clearAccountabilityPrint();
+        showToast('تعذر فتح الطباعة. أعد المحاولة.', 'error');
+      }
+    }
 
     function openMonthlyAccountability() {
       const modal = document.getElementById('monthlyAccountabilityModal');
@@ -1963,6 +2055,8 @@
       }
       modal.classList.remove('hidden');
       modal.classList.add('flex');
+      document.body.style.overflow = 'hidden';
+      sendAccountabilityTeachers();
       setTimeout(sendAccountabilityTeachers, 700);
     }
 
@@ -1970,6 +2064,8 @@
       const modal = document.getElementById('monthlyAccountabilityModal');
       modal.classList.add('hidden');
       modal.classList.remove('flex');
+      document.body.style.overflow = '';
+      clearAccountabilityPrint();
     }
 
 
