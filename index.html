@@ -703,18 +703,16 @@
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 <div>
                   <label class="block text-[11px] font-semibold text-purple-800 mb-1">نوع الاستئذان</label>
-                  <input id="editPermType" list="permTypeOptions" placeholder="شخصي - طارئ" class="w-full rounded-lg border border-purple-300 bg-white px-2.5 py-1.5 text-xs font-semibold focus:outline-none focus:border-purple-600" />
-                  <datalist id="permTypeOptions">
-                    <option value="شخصي - طارئ"></option>
-                    <option value="استئذان شخصي"></option>
-                    <option value="استئذان رسمي"></option>
-                    <option value="مهمة العمل"></option>
-                    <option value="الدراسة عن بعد"></option>
-                    <option value="استئذان صباحي"></option>
-                    <option value="استئذان انصراف مبكر"></option>
-                    <option value="خروج وعودة (منتصف الدوام)"></option>
-                    <option value="عذر طبي / مراجعة"></option>
-                  </datalist>
+                  <select id="editPermType" class="w-full rounded-lg border border-purple-300 bg-white px-2.5 py-1.5 text-xs font-semibold focus:outline-none focus:border-purple-600">
+                    <option value="شخصي">شخصي</option>
+                    <option value="طارئ">طارئ</option>
+                    <option value="رسمي - تحويل الدراسة عن بعد">رسمي - تحويل الدراسة عن بعد</option>
+                    <option value="شخصي - طارئ">شخصي - طارئ (كما ورد في حضوري)</option>
+                    <option value="مهمة عمل / تكليف">مهمة عمل / تكليف</option>
+                    <option value="استئذان صباحي">استئذان صباحي</option>
+                    <option value="استئذان انصراف مبكر">استئذان انصراف مبكر</option>
+                    <option value="عذر طبي / مراجعة">عذر طبي / مراجعة</option>
+                  </select>
                 </div>
                 <div>
                   <label class="block text-[11px] font-semibold text-purple-800 mb-1">من الساعة</label>
@@ -2939,7 +2937,12 @@
       document.getElementById('editSchoolIn').value = rec.schoolIn || state.settings.defaultSchool;
       document.getElementById('editSchoolOut').value = rec.schoolOut || state.settings.defaultSchool;
       document.getElementById('editHasPerm').checked = !!rec.hasPermission;
-      document.getElementById('editPermType').value = rec.permType || 'شخصي - طارئ';
+      const permSelect = document.getElementById('editPermType');
+      const savedPermType = rec.permType || (rec.hasPermission ? rec.leaveLabel : '') || 'شخصي';
+      if (![...permSelect.options].some((o) => o.value === savedPermType)) {
+        const opt = document.createElement('option'); opt.value = savedPermType; opt.textContent = savedPermType; permSelect.appendChild(opt);
+      }
+      permSelect.value = savedPermType;
       document.getElementById('editPermFrom').value = rec.permFrom || '';
       document.getElementById('editPermTo').value = rec.permTo || '';
       document.getElementById('editPermMinsOverride').value = rec.permMinsOverride ?? '';
@@ -3000,7 +3003,7 @@
       rec.id = normalizeDigits(document.getElementById('editNationalId').value).replace(/\D/g, '');
       rec.status = document.getElementById('editStatus').value;
       rec.leaveLabel = rec.status === 'present'
-        ? (document.getElementById('editHasPerm').checked ? (document.getElementById('editPermType').value.trim() || 'شخصي - طارئ') : '')
+        ? (document.getElementById('editHasPerm').checked ? (document.getElementById('editPermType').value.trim() || 'شخصي') : '')
         : (document.getElementById('editLeaveLabel').value.trim() || (rec.status === 'absent' ? 'غياب' : 'إجازة'));
       if (rec.status === 'present') {
         rec.checkIn = document.getElementById('editCheckIn').value;
@@ -3008,7 +3011,7 @@
         rec.schoolIn = document.getElementById('editSchoolIn').value.trim();
         rec.schoolOut = document.getElementById('editSchoolOut').value.trim();
         rec.hasPermission = document.getElementById('editHasPerm').checked;
-        rec.permType = document.getElementById('editPermType').value.trim() || 'شخصي - طارئ';
+        rec.permType = document.getElementById('editPermType').value.trim() || 'شخصي';
         rec.permFrom = document.getElementById('editPermFrom').value;
         rec.permTo = document.getElementById('editPermTo').value;
         const ov = document.getElementById('editPermMinsOverride').value;
@@ -3316,24 +3319,25 @@
       return parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
     }
 
-    // تصنيف وصف العمود الأخير: الغياب لا يتحول إلى استئذان لمجرد وجود كلمة «رسمي».
+    // تصنيف عمود «الإجازات والاستئذانات» مع إعطاء الغياب والإجازة أولوية
+    // حتى لا يتحول وصف «غياب رسمي» إلى استئذان رسمي.
     function detectPermissionType(text) {
-      const t = normalizeArabic(text);
-      // نميز وصف الاستئذان من العمود الأخير، مع تقديم الأنواع المحددة على كلمة استئذان العامة.
+      const t = normalizeArabic(text).replace(/[ـ\s]+/g, ' ').trim();
+      if (!t || /غياب|غائب|اجازه|سنويه|مرضيه|اضطراريه/.test(t)) return '';
+      // الرسمي المقصود هنا هو التحويل/الانتقال إلى الدراسة عن بُعد.
+      if (/(رسمي|تحويل|تحويلات)/.test(t) && /(الدراسه|دراسه|تعليم)/.test(t) && /عن بعد/.test(t)) return 'رسمي - تحويل الدراسة عن بعد';
       if (/شخصي/.test(t) && /طارئ/.test(t)) return 'شخصي - طارئ';
-      if (/مهمه\s*(العمل|عمل|رسميه)/.test(t) || /تكليف/.test(t)) return 'مهمة العمل';
-      if (/(الدراسه|دراسه|تعليم)\s*عن\s*بعد/.test(t)) return 'الدراسة عن بعد';
-      if (/استئذان/.test(t) && /رسمي/.test(t)) return 'استئذان رسمي';
-      if (/استئذان/.test(t) && /شخصي/.test(t)) return 'استئذان شخصي';
-      if (/استئذان/.test(t)) return 'استئذان رسمي';
-      if (/شخصي/.test(t)) return 'استئذان شخصي';
-      if (/طارئ/.test(t)) return 'استئذان طارئ';
+      if (/طارئ/.test(t)) return 'طارئ';
+      if (/شخصي/.test(t)) return 'شخصي';
+      if (/مهمه\s*(العمل|عمل|رسميه)/.test(t) || /تكليف/.test(t)) return 'مهمة عمل / تكليف';
+      if (/استئذان/.test(t) && /رسمي/.test(t)) return 'رسمي - تحويل الدراسة عن بعد';
+      if (/استئذان/.test(t)) return 'شخصي';
       return '';
     }
 
     function detectAttendanceStatus(text) {
-      const t = normalizeArabic(text);
-      // الغياب الرسمي وغير الرسمي يبقى غياباً، ولا يُصنّف كاستئذان.
+      const t = normalizeArabic(text).replace(/[ـ\s]+/g, ' ').trim();
+      // افحص الغياب والإجازة أولاً؛ لا تعتمد على وجود كلمة «رسمي» وحدها.
       if (/غياب|غائب/.test(t)) return 'absent';
       if (/اجازه|سنويه|مرضيه|اضطراريه/.test(t)) return 'leave';
       return 'present';
@@ -3482,9 +3486,9 @@
 
           let checkIn = '', checkOut = '', pdfLate = 0, pdfEarly = 0, status = 'present', leaveLabel = '';
           if (statusFromText === 'absent') {
-            status = 'absent'; leaveLabel = /غير\s+رسمي/.test(blockText) ? 'غياب غير رسمي' : (/رسمي/.test(blockText) ? 'غياب رسمي' : 'غياب');
+            status = 'absent'; leaveLabel = /غير\s+رسمي/.test(blockText) ? 'غياب غير رسمي' : 'غياب';
           } else if (statusFromText === 'leave') {
-            status = 'leave'; leaveLabel = /مرضيه/.test(blockText) ? 'اجازة مرضية' : (/اضطراريه/.test(blockText) ? 'اجازة اضطرارية' : 'اجازة سنوية');
+            status = 'leave'; leaveLabel = /سنويه/.test(blockText) ? 'إجازة سنوية' : (/مرضيه/.test(blockText) ? 'إجازة مرضية' : (/اضطراريه/.test(blockText) ? 'إجازة اضطرارية' : 'إجازة'));
           } else {
             const timeTokens = blockItems.map((it) => ({ ...it, t: detectTimeFromText(it.str) })).filter((it) => it.t !== null).sort((a, b) => a.x - b.x);
             if (timeTokens.length >= 2) {
