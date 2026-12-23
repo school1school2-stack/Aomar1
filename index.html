@@ -3326,6 +3326,7 @@
       if (!t || /غياب|غائب|اجازه|سنويه|مرضيه|اضطراريه/.test(t)) return '';
       // الرسمي المقصود هنا هو التحويل/الانتقال إلى الدراسة عن بُعد.
       if (/(رسمي|تحويل|تحويلات)/.test(t) && /(الدراسه|دراسه|تعليم)/.test(t) && /عن بعد/.test(t)) return 'رسمي - تحويل الدراسة عن بعد';
+      if (/عن بعد/.test(t) && /(رسمي|دراسه|تعليم)/.test(t)) return 'رسمي - تحويل الدراسة عن بعد';
       if (/شخصي/.test(t) && /طارئ/.test(t)) return 'شخصي - طارئ';
       if (/طارئ/.test(t)) return 'طارئ';
       if (/شخصي/.test(t)) return 'شخصي';
@@ -3338,7 +3339,7 @@
     function detectAttendanceStatus(text) {
       const t = normalizeArabic(text).replace(/[ـ\s]+/g, ' ').trim();
       // افحص الغياب والإجازة أولاً؛ لا تعتمد على وجود كلمة «رسمي» وحدها.
-      if (/غياب|غائب/.test(t)) return 'absent';
+      if (/(^|\s)(غياب|غائب)(\s|$)/.test(t)) return 'absent';
       if (/اجازه|سنويه|مرضيه|اضطراريه/.test(t)) return 'leave';
       return 'present';
     }
@@ -3476,9 +3477,12 @@
           // لا نستخدم نطاقاً رأسياً واسعاً حول رقم الهوية؛ فقد يضم كلمات من سجل مجاور.
           // صف الجدول نفسه يحتوي رقم الهوية وأوقات الحضور ووصف الاستئذان في العمود الأخير.
           const rowLine = rows[entry.ri];
-          const blockItems = rowLine.items;
+          // اجمع عناصر السطر بحسب خط الأساس حول رقم الهوية مباشرة، لا بحسب
+          // مجموعة الصفوف العامة؛ بعض ملفات حضوري تضع وصف الحالة في العمود
+          // الأيسر بإزاحة رأسية طفيفة في PDF.js فينفصل عن صف رقم الهوية.
+          const blockItems = items.filter((it) => Math.abs(it.y - entry.y) <= 5);
           const blockText = normalizeArabic(blockItems.map((it) => it.str).join(' '));
-          const nameCandidates = rowLine.items.filter((it) => /[\u0600-\u06FF]{2,}/.test(it.str) && !/غياب|اجازة|إجازة|شخصي|طارئ|مهمة|مرضية|اضطرارية|مقررات|رات|ثانوية|متوسطة|ابتدائية/.test(normalizeArabic(it.str)));
+          const nameCandidates = blockItems.filter((it) => /[\u0600-\u06FF]{2,}/.test(it.str) && !/غياب|غائب|اجازة|إجازة|شخصي|طارئ|مهمه|مهمة|مرضية|اضطرارية|مقررات|رات|ثانوية|متوسطة|ابتدائية/.test(normalizeArabic(it.str)));
           let name = knownNamesById[entry.id] || nameCandidates.map((x) => x.str).join(' ').replace(/\s+/g, ' ').trim() || `معلم (${entry.id})`;
           const statusFromText = detectAttendanceStatus(blockText);
           const permissionType = statusFromText === 'present' ? detectPermissionType(blockText) : '';
