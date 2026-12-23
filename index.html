@@ -1251,6 +1251,42 @@
             #violationsTable th { padding-left: 2px; padding-right: 2px; }
             #document-content .form-input { min-width: 0; }
         }
+        /* Real border lines remain visible when print backgrounds are disabled. */
+        .teacher-excuse-writing-area { position: relative; height: 96px; width: 100%; }
+        .teacher-excuse-rules { position: absolute; inset: 0; display: grid; grid-template-rows: repeat(4, 24px); pointer-events: none; z-index: 0; }
+        .teacher-excuse-rules &gt; span { display: block; box-sizing: border-box; border-bottom: 1px solid #64748b; }
+        .teacher-excuse-text { position: relative; z-index: 1; display: block; width: 100%; height: 96px !important; line-height: 24px !important; box-sizing: border-box; padding: 0 2px; margin: 0; background: transparent !important; border: 0; }
+        @media print {
+            .teacher-excuse-rules &gt; span { border-bottom: 1px solid #555 !important; }
+            .teacher-excuse-writing-area { break-inside: avoid; page-break-inside: avoid; }
+        }
+
+        /* Prevent date/day text from crossing column boundaries in preview and print. */
+        #violationsTable { width: 100%; table-layout: fixed; }
+        #violationsTable thead th:nth-child(1) { width: 16% !important; }
+        #violationsTable thead th:nth-child(2) { width: 30% !important; }
+        #violationsTable thead th:nth-child(3), #violationsTable thead th:nth-child(4) { width: 16% !important; }
+        #violationsTable thead th:nth-child(5) { width: 17% !important; }
+        #violationsTable thead th:nth-child(6) { width: 5% !important; }
+        #violationsTable th, #violationsTable td { box-sizing: border-box; min-width: 0; overflow-wrap: anywhere; }
+        #violationsTable .table-input { box-sizing: border-box; display: block; width: 100%; max-width: 100%; min-width: 0; }
+        #violationsTable .accountability-day { font-size: 11px; padding-inline: 1px !important; }
+        #violationsTable .accountability-date-caption { font-size: 9px; font-weight: normal; }
+        #violationsTable .accountability-date-cell { padding: 0 !important; }
+        #violationsTable .accountability-date-pair { display: flex; flex-direction: column; width: 100%; padding: 1px 2px; box-sizing: border-box; }
+        #violationsTable .accountability-date-pair label { display: flex; align-items: center; justify-content: center; gap: 2px; min-width: 0; font-size: 10px; line-height: 14px; }
+        #violationsTable .accountability-date-pair .table-input { flex: 1; font-size: 11px; height: 14px !important; line-height: 14px !important; padding: 0 !important; text-align: center; font-variant-numeric: tabular-nums; }
+        #violationsTable .accountability-date-pair span { flex: 0 0 13px; text-align: center; }
+        .compact-eight #violationsTable .accountability-date-pair { padding-block: 0; }
+        .compact-eight #violationsTable .accountability-date-pair label, .compact-eight #violationsTable .accountability-date-pair .table-input { height: 11px !important; line-height: 11px !important; font-size: 10px; }
+        @media print {
+            #violationsTable thead th:nth-child(1) { width: 17% !important; }
+            #violationsTable thead th:nth-child(2) { width: 31% !important; }
+            #violationsTable thead th:nth-child(3), #violationsTable thead th:nth-child(4) { width: 17% !important; }
+            #violationsTable thead th:nth-child(5) { width: 18% !important; }
+            #violationsTable thead th:nth-child(6) { display: none !important; width: 0 !important; }
+            #violationsTable .accountability-date-pair .table-input { font-weight: normal; }
+        }
     &lt;/style&gt;
 &lt;/head&gt;
 &lt;body class=&quot;pb-10&quot;&gt;
@@ -1489,8 +1525,8 @@
             &lt;table class=&quot;w-full official-table border-collapse mb-2 text-xs&quot; id=&quot;violationsTable&quot;&gt;
                 &lt;thead&gt;
                     &lt;tr class=&quot;bg-teal-700 text-white text-center font-bold&quot;&gt;
-                        &lt;th class=&quot;py-1 px-2 w-24&quot;&gt;اليوم&lt;/th&gt;
-                        &lt;th class=&quot;py-1 px-2 w-32&quot;&gt;التاريخ&lt;/th&gt;
+                        &lt;th class=&quot;py-1 px-2 accountability-day-head&quot;&gt;اليوم&lt;/th&gt;
+                        &lt;th class=&quot;py-1 px-2 accountability-date-head&quot;&gt;التاريخ&lt;br&gt;&lt;span class=&quot;accountability-date-caption&quot;&gt;ميلادي / هجري&lt;/span&gt;&lt;/th&gt;
                         &lt;th class=&quot;py-1 px-2 w-28&quot;&gt;تأخر صباحي&lt;/th&gt;
                         &lt;th class=&quot;py-1 px-2 w-28&quot;&gt;انصراف مبكر&lt;/th&gt;
                         &lt;th class=&quot;py-1 px-2 w-36 bg-teal-800&quot;&gt;إجمالي الدقائق الكلي&lt;/th&gt;
@@ -1499,8 +1535,11 @@
                 &lt;/thead&gt;
                 &lt;tbody id=&quot;tableBody&quot;&gt;
                     &lt;tr&gt;
-                        &lt;td class=&quot;py-0&quot;&gt;&lt;input type=&quot;text&quot; class=&quot;table-input py-1&quot; placeholder=&quot;&quot;&gt;&lt;/td&gt;
-                        &lt;td class=&quot;py-0&quot;&gt;&lt;input type=&quot;text&quot; class=&quot;table-input py-1&quot; placeholder=&quot;٢٠٢٦ /  /  &quot;&gt;&lt;/td&gt;
+                        &lt;td class=&quot;py-0 accountability-day-cell&quot;&gt;&lt;input type=&quot;text&quot; class=&quot;table-input accountability-day&quot; aria-label=&quot;اسم اليوم&quot;&gt;&lt;/td&gt;
+                        &lt;td class=&quot;py-0 accountability-date-cell&quot;&gt;&lt;div class=&quot;accountability-date-pair&quot;&gt;
+                    &lt;label dir=&quot;ltr&quot;&gt;&lt;input type=&quot;text&quot; dir=&quot;ltr&quot; class=&quot;table-input accountability-greg&quot; aria-label=&quot;التاريخ الميلادي&quot; value=&quot;&quot; onchange=&quot;updateManualAccountabilityDate(this)&quot;&gt;&lt;span&gt;م&lt;/span&gt;&lt;/label&gt;
+                    &lt;label dir=&quot;ltr&quot;&gt;&lt;input type=&quot;text&quot; dir=&quot;ltr&quot; class=&quot;table-input accountability-hijri&quot; aria-label=&quot;التاريخ الهجري&quot; value=&quot;&quot;&gt;&lt;span&gt;هـ&lt;/span&gt;&lt;/label&gt;
+                &lt;/div&gt;&lt;/td&gt;
                         &lt;td class=&quot;py-0&quot;&gt;&lt;input type=&quot;number&quot; min=&quot;0&quot; class=&quot;table-input py-1 late-min&quot; placeholder=&quot;&quot; oninput=&quot;calculateTotals()&quot;&gt;&lt;/td&gt;
                         &lt;td class=&quot;py-0&quot;&gt;&lt;input type=&quot;number&quot; min=&quot;0&quot; class=&quot;table-input py-1 early-min&quot; placeholder=&quot;&quot; oninput=&quot;calculateTotals()&quot;&gt;&lt;/td&gt;
                         &lt;td id=&quot;grandTotalCell&quot; rowspan=&quot;6&quot; class=&quot;text-center align-middle bg-teal-50/60 font-extrabold text-teal-900&quot;&gt;
@@ -1512,8 +1551,11 @@
                         &lt;/td&gt;
                     &lt;/tr&gt;
                     &lt;tr&gt;
-                        &lt;td class=&quot;py-0&quot;&gt;&lt;input type=&quot;text&quot; class=&quot;table-input py-1&quot; placeholder=&quot;&quot;&gt;&lt;/td&gt;
-                        &lt;td class=&quot;py-0&quot;&gt;&lt;input type=&quot;text&quot; class=&quot;table-input py-1&quot; placeholder=&quot;٢٠٢٦ /  /  &quot;&gt;&lt;/td&gt;
+                        &lt;td class=&quot;py-0 accountability-day-cell&quot;&gt;&lt;input type=&quot;text&quot; class=&quot;table-input accountability-day&quot; aria-label=&quot;اسم اليوم&quot;&gt;&lt;/td&gt;
+                        &lt;td class=&quot;py-0 accountability-date-cell&quot;&gt;&lt;div class=&quot;accountability-date-pair&quot;&gt;
+                    &lt;label dir=&quot;ltr&quot;&gt;&lt;input type=&quot;text&quot; dir=&quot;ltr&quot; class=&quot;table-input accountability-greg&quot; aria-label=&quot;التاريخ الميلادي&quot; value=&quot;&quot; onchange=&quot;updateManualAccountabilityDate(this)&quot;&gt;&lt;span&gt;م&lt;/span&gt;&lt;/label&gt;
+                    &lt;label dir=&quot;ltr&quot;&gt;&lt;input type=&quot;text&quot; dir=&quot;ltr&quot; class=&quot;table-input accountability-hijri&quot; aria-label=&quot;التاريخ الهجري&quot; value=&quot;&quot;&gt;&lt;span&gt;هـ&lt;/span&gt;&lt;/label&gt;
+                &lt;/div&gt;&lt;/td&gt;
                         &lt;td class=&quot;py-0&quot;&gt;&lt;input type=&quot;number&quot; min=&quot;0&quot; class=&quot;table-input py-1 late-min&quot; placeholder=&quot;&quot; oninput=&quot;calculateTotals()&quot;&gt;&lt;/td&gt;
                         &lt;td class=&quot;py-0&quot;&gt;&lt;input type=&quot;number&quot; min=&quot;0&quot; class=&quot;table-input py-1 early-min&quot; placeholder=&quot;&quot; oninput=&quot;calculateTotals()&quot;&gt;&lt;/td&gt;
                         &lt;td class=&quot;text-center no-print&quot;&gt;
@@ -1521,8 +1563,11 @@
                         &lt;/td&gt;
                     &lt;/tr&gt;
                     &lt;tr&gt;
-                        &lt;td class=&quot;py-0&quot;&gt;&lt;input type=&quot;text&quot; class=&quot;table-input py-1&quot; placeholder=&quot;&quot;&gt;&lt;/td&gt;
-                        &lt;td class=&quot;py-0&quot;&gt;&lt;input type=&quot;text&quot; class=&quot;table-input py-1&quot; placeholder=&quot;٢٠٢٦ /  /  &quot;&gt;&lt;/td&gt;
+                        &lt;td class=&quot;py-0 accountability-day-cell&quot;&gt;&lt;input type=&quot;text&quot; class=&quot;table-input accountability-day&quot; aria-label=&quot;اسم اليوم&quot;&gt;&lt;/td&gt;
+                        &lt;td class=&quot;py-0 accountability-date-cell&quot;&gt;&lt;div class=&quot;accountability-date-pair&quot;&gt;
+                    &lt;label dir=&quot;ltr&quot;&gt;&lt;input type=&quot;text&quot; dir=&quot;ltr&quot; class=&quot;table-input accountability-greg&quot; aria-label=&quot;التاريخ الميلادي&quot; value=&quot;&quot; onchange=&quot;updateManualAccountabilityDate(this)&quot;&gt;&lt;span&gt;م&lt;/span&gt;&lt;/label&gt;
+                    &lt;label dir=&quot;ltr&quot;&gt;&lt;input type=&quot;text&quot; dir=&quot;ltr&quot; class=&quot;table-input accountability-hijri&quot; aria-label=&quot;التاريخ الهجري&quot; value=&quot;&quot;&gt;&lt;span&gt;هـ&lt;/span&gt;&lt;/label&gt;
+                &lt;/div&gt;&lt;/td&gt;
                         &lt;td class=&quot;py-0&quot;&gt;&lt;input type=&quot;number&quot; min=&quot;0&quot; class=&quot;table-input py-1 late-min&quot; placeholder=&quot;&quot; oninput=&quot;calculateTotals()&quot;&gt;&lt;/td&gt;
                         &lt;td class=&quot;py-0&quot;&gt;&lt;input type=&quot;number&quot; min=&quot;0&quot; class=&quot;table-input py-1 early-min&quot; placeholder=&quot;&quot; oninput=&quot;calculateTotals()&quot;&gt;&lt;/td&gt;
                         &lt;td class=&quot;text-center no-print&quot;&gt;
@@ -1530,8 +1575,11 @@
                         &lt;/td&gt;
                     &lt;/tr&gt;
                     &lt;tr&gt;
-                        &lt;td class=&quot;py-0&quot;&gt;&lt;input type=&quot;text&quot; class=&quot;table-input py-1&quot; placeholder=&quot;&quot;&gt;&lt;/td&gt;
-                        &lt;td class=&quot;py-0&quot;&gt;&lt;input type=&quot;text&quot; class=&quot;table-input py-1&quot; placeholder=&quot;٢٠٢٦ /  /  &quot;&gt;&lt;/td&gt;
+                        &lt;td class=&quot;py-0 accountability-day-cell&quot;&gt;&lt;input type=&quot;text&quot; class=&quot;table-input accountability-day&quot; aria-label=&quot;اسم اليوم&quot;&gt;&lt;/td&gt;
+                        &lt;td class=&quot;py-0 accountability-date-cell&quot;&gt;&lt;div class=&quot;accountability-date-pair&quot;&gt;
+                    &lt;label dir=&quot;ltr&quot;&gt;&lt;input type=&quot;text&quot; dir=&quot;ltr&quot; class=&quot;table-input accountability-greg&quot; aria-label=&quot;التاريخ الميلادي&quot; value=&quot;&quot; onchange=&quot;updateManualAccountabilityDate(this)&quot;&gt;&lt;span&gt;م&lt;/span&gt;&lt;/label&gt;
+                    &lt;label dir=&quot;ltr&quot;&gt;&lt;input type=&quot;text&quot; dir=&quot;ltr&quot; class=&quot;table-input accountability-hijri&quot; aria-label=&quot;التاريخ الهجري&quot; value=&quot;&quot;&gt;&lt;span&gt;هـ&lt;/span&gt;&lt;/label&gt;
+                &lt;/div&gt;&lt;/td&gt;
                         &lt;td class=&quot;py-0&quot;&gt;&lt;input type=&quot;number&quot; min=&quot;0&quot; class=&quot;table-input py-1 late-min&quot; placeholder=&quot;&quot; oninput=&quot;calculateTotals()&quot;&gt;&lt;/td&gt;
                         &lt;td class=&quot;py-0&quot;&gt;&lt;input type=&quot;number&quot; min=&quot;0&quot; class=&quot;table-input py-1 early-min&quot; placeholder=&quot;&quot; oninput=&quot;calculateTotals()&quot;&gt;&lt;/td&gt;
                         &lt;td class=&quot;text-center no-print&quot;&gt;
@@ -1539,8 +1587,11 @@
                         &lt;/td&gt;
                     &lt;/tr&gt;
                     &lt;tr&gt;
-                        &lt;td class=&quot;py-0&quot;&gt;&lt;input type=&quot;text&quot; class=&quot;table-input py-1&quot; placeholder=&quot;&quot;&gt;&lt;/td&gt;
-                        &lt;td class=&quot;py-0&quot;&gt;&lt;input type=&quot;text&quot; class=&quot;table-input py-1&quot; placeholder=&quot;٢٠٢٦ /  /  &quot;&gt;&lt;/td&gt;
+                        &lt;td class=&quot;py-0 accountability-day-cell&quot;&gt;&lt;input type=&quot;text&quot; class=&quot;table-input accountability-day&quot; aria-label=&quot;اسم اليوم&quot;&gt;&lt;/td&gt;
+                        &lt;td class=&quot;py-0 accountability-date-cell&quot;&gt;&lt;div class=&quot;accountability-date-pair&quot;&gt;
+                    &lt;label dir=&quot;ltr&quot;&gt;&lt;input type=&quot;text&quot; dir=&quot;ltr&quot; class=&quot;table-input accountability-greg&quot; aria-label=&quot;التاريخ الميلادي&quot; value=&quot;&quot; onchange=&quot;updateManualAccountabilityDate(this)&quot;&gt;&lt;span&gt;م&lt;/span&gt;&lt;/label&gt;
+                    &lt;label dir=&quot;ltr&quot;&gt;&lt;input type=&quot;text&quot; dir=&quot;ltr&quot; class=&quot;table-input accountability-hijri&quot; aria-label=&quot;التاريخ الهجري&quot; value=&quot;&quot;&gt;&lt;span&gt;هـ&lt;/span&gt;&lt;/label&gt;
+                &lt;/div&gt;&lt;/td&gt;
                         &lt;td class=&quot;py-0&quot;&gt;&lt;input type=&quot;number&quot; min=&quot;0&quot; class=&quot;table-input py-1 late-min&quot; placeholder=&quot;&quot; oninput=&quot;calculateTotals()&quot;&gt;&lt;/td&gt;
                         &lt;td class=&quot;py-0&quot;&gt;&lt;input type=&quot;number&quot; min=&quot;0&quot; class=&quot;table-input py-1 early-min&quot; placeholder=&quot;&quot; oninput=&quot;calculateTotals()&quot;&gt;&lt;/td&gt;
                         &lt;td class=&quot;text-center no-print&quot;&gt;
@@ -1548,8 +1599,11 @@
                         &lt;/td&gt;
                     &lt;/tr&gt;
                     &lt;tr&gt;
-                        &lt;td class=&quot;py-0&quot;&gt;&lt;input type=&quot;text&quot; class=&quot;table-input py-1&quot; placeholder=&quot;&quot;&gt;&lt;/td&gt;
-                        &lt;td class=&quot;py-0&quot;&gt;&lt;input type=&quot;text&quot; class=&quot;table-input py-1&quot; placeholder=&quot;٢٠٢٦ /  /  &quot;&gt;&lt;/td&gt;
+                        &lt;td class=&quot;py-0 accountability-day-cell&quot;&gt;&lt;input type=&quot;text&quot; class=&quot;table-input accountability-day&quot; aria-label=&quot;اسم اليوم&quot;&gt;&lt;/td&gt;
+                        &lt;td class=&quot;py-0 accountability-date-cell&quot;&gt;&lt;div class=&quot;accountability-date-pair&quot;&gt;
+                    &lt;label dir=&quot;ltr&quot;&gt;&lt;input type=&quot;text&quot; dir=&quot;ltr&quot; class=&quot;table-input accountability-greg&quot; aria-label=&quot;التاريخ الميلادي&quot; value=&quot;&quot; onchange=&quot;updateManualAccountabilityDate(this)&quot;&gt;&lt;span&gt;م&lt;/span&gt;&lt;/label&gt;
+                    &lt;label dir=&quot;ltr&quot;&gt;&lt;input type=&quot;text&quot; dir=&quot;ltr&quot; class=&quot;table-input accountability-hijri&quot; aria-label=&quot;التاريخ الهجري&quot; value=&quot;&quot;&gt;&lt;span&gt;هـ&lt;/span&gt;&lt;/label&gt;
+                &lt;/div&gt;&lt;/td&gt;
                         &lt;td class=&quot;py-0&quot;&gt;&lt;input type=&quot;number&quot; min=&quot;0&quot; class=&quot;table-input py-1 late-min&quot; placeholder=&quot;&quot; oninput=&quot;calculateTotals()&quot;&gt;&lt;/td&gt;
                         &lt;td class=&quot;py-0&quot;&gt;&lt;input type=&quot;number&quot; min=&quot;0&quot; class=&quot;table-input py-1 early-min&quot; placeholder=&quot;&quot; oninput=&quot;calculateTotals()&quot;&gt;&lt;/td&gt;
                         &lt;td class=&quot;text-center no-print&quot;&gt;
@@ -1598,7 +1652,10 @@
                 
                 &lt;!-- Lined Textarea for Teacher Excuse --&gt;
                 &lt;div class=&quot;border border-gray-400 rounded p-2 bg-gray-50/40 mb-2.5&quot;&gt;
-                    &lt;textarea rows=&quot;4&quot; class=&quot;w-full bg-transparent outline-none resize-none text-xs leading-6 text-gray-900 font-semibold&quot; placeholder=&quot;اكتب هنا مبررات التأخر أو الانصراف المبكر بالتفصيل...&quot; style=&quot;background-image: repeating-linear-gradient(transparent, transparent 23px, #d1d5db 24px);&quot;&gt;&lt;/textarea&gt;
+                    &lt;div class=&quot;teacher-excuse-writing-area&quot;&gt;
+                        &lt;div class=&quot;teacher-excuse-rules&quot; aria-hidden=&quot;true&quot;&gt;&lt;span&gt;&lt;/span&gt;&lt;span&gt;&lt;/span&gt;&lt;span&gt;&lt;/span&gt;&lt;span&gt;&lt;/span&gt;&lt;/div&gt;
+                        &lt;textarea rows=&quot;4&quot; class=&quot;w-full bg-transparent outline-none resize-none text-xs leading-6 text-gray-900 font-semibold teacher-excuse-text&quot; aria-label=&quot;إفادة المعلم&quot; placeholder=&quot;اكتب هنا مبررات التأخر أو الانصراف المبكر بالتفصيل...&quot;&gt;&lt;/textarea&gt;
+                    &lt;/div&gt;
                 &lt;/div&gt;
 
                 &lt;!-- Teacher Signature Row --&gt;
@@ -1704,8 +1761,11 @@
             const totalCell = document.getElementById(&#x27;grandTotalCell&#x27;);
             const tr = document.createElement(&#x27;tr&#x27;);
             tr.innerHTML = `
-                &lt;td class=&quot;py-0.5&quot;&gt;&lt;input type=&quot;text&quot; class=&quot;table-input&quot; placeholder=&quot;&quot;&gt;&lt;/td&gt;
-                &lt;td class=&quot;py-0.5&quot;&gt;&lt;input type=&quot;text&quot; class=&quot;table-input&quot; placeholder=&quot;٢٠٢٦ /  /  &quot;&gt;&lt;/td&gt;
+                &lt;td class=&quot;py-0.5 accountability-day-cell&quot;&gt;&lt;input type=&quot;text&quot; class=&quot;table-input accountability-day&quot; aria-label=&quot;اسم اليوم&quot;&gt;&lt;/td&gt;
+                &lt;td class=&quot;py-0.5 accountability-date-cell&quot;&gt;&lt;div class=&quot;accountability-date-pair&quot;&gt;
+                    &lt;label dir=&quot;ltr&quot;&gt;&lt;input type=&quot;text&quot; dir=&quot;ltr&quot; class=&quot;table-input accountability-greg&quot; aria-label=&quot;التاريخ الميلادي&quot; value=&quot;&quot; onchange=&quot;updateManualAccountabilityDate(this)&quot;&gt;&lt;span&gt;م&lt;/span&gt;&lt;/label&gt;
+                    &lt;label dir=&quot;ltr&quot;&gt;&lt;input type=&quot;text&quot; dir=&quot;ltr&quot; class=&quot;table-input accountability-hijri&quot; aria-label=&quot;التاريخ الهجري&quot; value=&quot;&quot;&gt;&lt;span&gt;هـ&lt;/span&gt;&lt;/label&gt;
+                &lt;/div&gt;&lt;/td&gt;
                 &lt;td class=&quot;py-0.5&quot;&gt;&lt;input type=&quot;number&quot; min=&quot;0&quot; class=&quot;table-input late-min&quot; placeholder=&quot;&quot; oninput=&quot;calculateTotals()&quot;&gt;&lt;/td&gt;
                 &lt;td class=&quot;py-0.5&quot;&gt;&lt;input type=&quot;number&quot; min=&quot;0&quot; class=&quot;table-input early-min&quot; placeholder=&quot;&quot; oninput=&quot;calculateTotals()&quot;&gt;&lt;/td&gt;
                 &lt;td class=&quot;text-center no-print&quot;&gt;
@@ -1832,6 +1892,44 @@
             return String(value ?? &#x27;&#x27;).replace(/[&amp;&lt;&gt;&quot;&#x27;]/g, ch =&gt; ({&#x27;&amp;&#x27;:&#x27;&amp;amp;&#x27;,&#x27;&lt;&#x27;:&#x27;&amp;lt;&#x27;,&#x27;&gt;&#x27;:&#x27;&amp;gt;&#x27;,&#x27;&quot;&#x27;:&#x27;&amp;quot;&#x27;,&quot;&#x27;&quot;:&#x27;&amp;#39;&#x27;}[ch]));
         }
 
+
+        function parseAccountabilityDate(value) {
+            const normalized = String(value || &#x27;&#x27;).trim().replace(/[٠-٩]/g,d=&gt;String(&#x27;٠١٢٣٤٥٦٧٨٩&#x27;.indexOf(d))).replace(/[۰-۹]/g,d=&gt;String(&#x27;۰۱۲۳۴۵۶۷۸۹&#x27;.indexOf(d)));
+            const iso = normalized.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+            const dmy = normalized.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+            if (!iso &amp;&amp; !dmy) return null;
+            const [y,m,d] = (iso ? [iso[1],iso[2],iso[3]] : [dmy[3],dmy[2],dmy[1]]).map(Number);
+            if (y &lt; 1900 || y &gt; 2199 || m &lt; 1 || m &gt; 12 || d &lt; 1 || d &gt; 31) return null;
+            const date = new Date(Date.UTC(y,m-1,d,12));
+            return date.getUTCFullYear()===y &amp;&amp; date.getUTCMonth()===m-1 &amp;&amp; date.getUTCDate()===d ? date : null;
+        }
+        function accountabilityDateParts(value, label=&#x27;&#x27;) {
+            const date = parseAccountabilityDate(value);
+            const weekdays = [&#x27;الأحد&#x27;,&#x27;الاثنين&#x27;,&#x27;الثلاثاء&#x27;,&#x27;الأربعاء&#x27;,&#x27;الخميس&#x27;,&#x27;الجمعة&#x27;,&#x27;السبت&#x27;];
+            if (!date) {
+                const day = String(label).match(/الأحد|الاحد|الإثنين|الاثنين|الثلاثاء|الأربعاء|الاربعاء|الخميس|الجمعة|السبت/);
+                return {day: day ? day[0] : &#x27;&#x27;, greg:&#x27;&#x27;, hijri:&#x27;&#x27;};
+            }
+            const pad = n =&gt; String(n).padStart(2,&#x27;0&#x27;);
+            const result = {day:weekdays[date.getUTCDay()], greg:pad(date.getUTCDate())+&#x27;/&#x27;+pad(date.getUTCMonth()+1)+&#x27;/&#x27;+date.getUTCFullYear(), hijri:&#x27;&#x27;};
+            try {
+                const fmt = new Intl.DateTimeFormat(&#x27;ar-SA-u-ca-islamic-umalqura-nu-latn&#x27;,{timeZone:&#x27;UTC&#x27;,day:&#x27;2-digit&#x27;,month:&#x27;2-digit&#x27;,year:&#x27;numeric&#x27;});
+                if (fmt.resolvedOptions().calendar === &#x27;islamic-umalqura&#x27;) {
+                    const parts = Object.fromEntries(fmt.formatToParts(date).map(p=&gt;[p.type,p.value]));
+                    result.hijri = pad(parts.day)+&#x27;/&#x27;+pad(parts.month)+&#x27;/&#x27;+parts.year;
+                }
+            } catch (_) {}
+            return result;
+        }
+        function updateManualAccountabilityDate(input) {
+            const row = input.closest(&#x27;tr&#x27;);
+            if (!row) return;
+            const parts = accountabilityDateParts(input.value);
+            row.querySelector(&#x27;.accountability-day&#x27;).value = parts.day;
+            row.querySelector(&#x27;.accountability-hijri&#x27;).value = parts.hijri;
+            if (parts.greg) input.value = parts.greg;
+        }
+
         function loadSelectedAccountabilityTeacher() {
             const select = document.getElementById(&#x27;accountabilityTeacherSelect&#x27;);
             const selectedValue = select.value;
@@ -1875,10 +1973,14 @@
             tbody.innerHTML = &#x27;&#x27;;
             const selectedRows = rows.length ? rows : [{ dayLabel: &#x27;لا توجد مخالفات مسجلة&#x27;, dayKey: &#x27;&#x27;, lateMin: 0, earlyMin: 0 }];
             selectedRows.forEach((h, index) =&gt; {
+                const dateParts = accountabilityDateParts(h.dayKey, h.dayLabel);
                 const tr = document.createElement(&#x27;tr&#x27;);
                 tr.innerHTML = `
-                    &lt;td class=&quot;py-0.5&quot;&gt;&lt;input type=&quot;text&quot; class=&quot;table-input&quot; value=&quot;${escapeAccountabilityText(h.dayLabel || &#x27;&#x27;)}&quot; readonly&gt;&lt;/td&gt;
-                    &lt;td class=&quot;py-0.5&quot;&gt;&lt;input type=&quot;text&quot; class=&quot;table-input&quot; value=&quot;${escapeAccountabilityText(h.dayKey || &#x27;&#x27;)}&quot; readonly&gt;&lt;/td&gt;
+                    &lt;td class=&quot;py-0.5 accountability-day-cell&quot;&gt;&lt;input type=&quot;text&quot; class=&quot;table-input accountability-day&quot; aria-label=&quot;اسم اليوم&quot; value=&quot;${escapeAccountabilityText(dateParts.day)}&quot; readonly&gt;&lt;/td&gt;
+                    &lt;td class=&quot;py-0.5 accountability-date-cell&quot;&gt;&lt;div class=&quot;accountability-date-pair&quot;&gt;
+                    &lt;label dir=&quot;ltr&quot;&gt;&lt;input type=&quot;text&quot; dir=&quot;ltr&quot; class=&quot;table-input accountability-greg&quot; aria-label=&quot;التاريخ الميلادي&quot; value=&quot;${escapeAccountabilityText(dateParts.greg)}&quot; readonly&gt;&lt;span&gt;م&lt;/span&gt;&lt;/label&gt;
+                    &lt;label dir=&quot;ltr&quot;&gt;&lt;input type=&quot;text&quot; dir=&quot;ltr&quot; class=&quot;table-input accountability-hijri&quot; aria-label=&quot;التاريخ الهجري&quot; value=&quot;${escapeAccountabilityText(dateParts.hijri)}&quot; readonly&gt;&lt;span&gt;هـ&lt;/span&gt;&lt;/label&gt;
+                &lt;/div&gt;&lt;/td&gt;
                     &lt;td class=&quot;py-0.5&quot;&gt;&lt;input type=&quot;number&quot; min=&quot;0&quot; class=&quot;table-input late-min&quot; value=&quot;${Number(h.lateMin) || 0}&quot; oninput=&quot;calculateTotals()&quot;&gt;&lt;/td&gt;
                     &lt;td class=&quot;py-0.5&quot;&gt;&lt;input type=&quot;number&quot; min=&quot;0&quot; class=&quot;table-input early-min&quot; value=&quot;${Number(h.earlyMin) || 0}&quot; oninput=&quot;calculateTotals()&quot;&gt;&lt;/td&gt;
                     ${index === 0 ? &#x27;&lt;td id=&quot;grandTotalCell&quot; rowspan=&quot;&#x27; + selectedRows.length + &#x27;&quot; class=&quot;text-center align-middle bg-teal-50/60 font-extrabold text-teal-900&quot;&gt;&lt;div class=&quot;text-[11px] text-gray-600 mb-0.5&quot;&gt;إجمالي الدقائق الكلي :&lt;/div&gt;&lt;span id=&quot;grandTotal&quot; class=&quot;text-2xl font-extrabold text-teal-800&quot;&gt;0&lt;/span&gt;&lt;/td&gt;&#x27; : &#x27;&#x27;}
