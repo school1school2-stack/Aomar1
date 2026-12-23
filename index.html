@@ -599,8 +599,16 @@
 
         <div id="uploadTabPaste" class="hidden space-y-3">
           <div class="rounded-xl bg-cyan-50 border border-cyan-200 p-3 text-xs text-cyan-900 leading-7"><strong>مصفوفة توزيع حالات المعلمين</strong><br>انسخ جدول المعلمين من تقرير حضوري PDF والصقه هنا. تتم مطابقة كل صف برقم الهوية (10 أرقام) أولاً، ثم قراءة الغياب والإجازة والاستئذان وأوقات الحضور والانصراف والتأخر والانصراف المبكر. لا تتم المطابقة بالاسم وحده.<br><span class="text-[11px]">يفضّل أن يحتوي كل صف على رقم هوية واحد.</span></div>
-          <textarea id="pasteRawText" rows="11" placeholder="الصق هنا جدول حضوري المنسوخ من PDF..." class="w-full rounded-2xl border border-slate-300 p-3 text-xs leading-relaxed focus:border-huduri-600 focus:outline-none focus:ring-2 focus:ring-huduri-500/20"></textarea>
-          <div class="flex flex-wrap items-center gap-2"><button type="button" onclick="handlePasteAnalyze()" class="inline-flex items-center gap-2 rounded-xl bg-huduri-700 hover:bg-huduri-800 px-5 py-2.5 text-xs font-bold text-white cursor-pointer">🔎 تحليل المصفوفة ومعاينة التوزيع</button><button type="button" onclick="document.getElementById('pasteRawText').value=''" class="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-600">مسح المربع</button></div>
+          <div id="matrixDayBanner" class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700">
+            <span id="matrixDayBannerLabel">📅 اليوم المحدد: -</span>
+            <span id="matrixSavedBadge" class="rounded-full bg-slate-200 px-2.5 py-0.5 text-[10px] font-bold text-slate-600">لا توجد مصفوفة محفوظة</span>
+          </div>
+          <textarea id="pasteRawText" rows="11" oninput="saveDraftMatrixForActiveDay()" placeholder="الصق هنا جدول حضوري المنسوخ من PDF..." class="w-full rounded-2xl border border-slate-300 p-3 text-xs leading-relaxed focus:border-huduri-600 focus:outline-none focus:ring-2 focus:ring-huduri-500/20"></textarea>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="handlePasteAnalyze()" class="inline-flex items-center gap-2 rounded-xl bg-huduri-700 hover:bg-huduri-800 px-5 py-2.5 text-xs font-bold text-white cursor-pointer">🔎 تحليل المصفوفة ومعاينة التوزيع</button>
+            <button type="button" onclick="saveCurrentMatrixOnly()" class="inline-flex items-center gap-2 rounded-xl bg-cyan-600 hover:bg-cyan-700 px-4 py-2.5 text-xs font-bold text-white cursor-pointer">💾 حفظ المصفوفة لهذا اليوم</button>
+            <button type="button" onclick="clearCurrentDayMatrix()" class="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-600 cursor-pointer">مسح المربع</button>
+          </div>
         </div>
 
         <div id="parsedPreviewArea" class="hidden space-y-4"></div>
@@ -2914,7 +2922,7 @@
       }).join('');
     }
 
-    function onSelectDay(dk) { if (!state.days[dk]) return; state.activeDayKey = dk; state.viewMode = 'daily'; saveState(); renderAll(); }
+    function onSelectDay(dk) { if (!state.days[dk]) return; state.activeDayKey = dk; state.viewMode = 'daily'; saveState(); renderAll(); loadMatrixForDay(dk); }
     function toggleViewMode() { state.viewMode = state.viewMode === 'daily' ? 'cumulative' : 'daily'; renderAll(); }
     function setFilter(f) { state.filter = f; renderFilterPills(); renderTable(); }
     function clearSearch() { document.getElementById('searchInput').value = ''; renderTable(); }
@@ -3230,7 +3238,76 @@
       copyText(lines.join('\n'), 'تم النسخ مع التذييل الرسمي!');
     }
 
-    function openAttendanceMatrix() { openUploadModal('paste'); const box = document.getElementById('pasteRawText'); if (box) setTimeout(() => box.focus(), 80); }
+    let matrixDraftTimer = null;
+
+    function loadMatrixForDay(dayKey) {
+      const box = document.getElementById('pasteRawText');
+      const labelEl = document.getElementById('matrixDayBannerLabel');
+      const badgeEl = document.getElementById('matrixSavedBadge');
+      const day = state.days[dayKey];
+      if (!box) return;
+
+      const savedText = (day && typeof day.rawMatrix === 'string') ? day.rawMatrix : '';
+      box.value = savedText;
+
+      if (labelEl) {
+        labelEl.textContent = `📅 اليوم المحدد: ${day ? (day.label || dayKey) : '—'}`;
+      }
+      if (badgeEl) {
+        if (savedText.trim()) {
+          badgeEl.className = 'rounded-full bg-emerald-100 border border-emerald-200 px-2.5 py-0.5 text-[10px] font-bold text-emerald-800';
+          badgeEl.textContent = '✓ مصفوفة محفوظة لهذا اليوم';
+        } else {
+          badgeEl.className = 'rounded-full bg-slate-200 px-2.5 py-0.5 text-[10px] font-bold text-slate-600';
+          badgeEl.textContent = 'لا توجد مصفوفة محفوظة';
+        }
+      }
+    }
+
+    function saveDraftMatrixForActiveDay() {
+      const dk = state.activeDayKey;
+      const box = document.getElementById('pasteRawText');
+      if (!dk || !state.days[dk] || !box) return;
+      state.days[dk].rawMatrix = box.value;
+      const badgeEl = document.getElementById('matrixSavedBadge');
+      if (badgeEl) {
+        if (box.value.trim()) {
+          badgeEl.className = 'rounded-full bg-emerald-100 border border-emerald-200 px-2.5 py-0.5 text-[10px] font-bold text-emerald-800';
+          badgeEl.textContent = '✓ يتم الحفظ تلقائياً...';
+        } else {
+          badgeEl.className = 'rounded-full bg-slate-200 px-2.5 py-0.5 text-[10px] font-bold text-slate-600';
+          badgeEl.textContent = 'لا توجد مصفوفة محفوظة';
+        }
+      }
+      if (matrixDraftTimer) clearTimeout(matrixDraftTimer);
+      matrixDraftTimer = setTimeout(() => {
+        saveState();
+        if (badgeEl && box.value.trim()) badgeEl.textContent = '✓ مصفوفة محفوظة لهذا اليوم';
+      }, 500);
+    }
+
+    function saveCurrentMatrixOnly() {
+      const dk = state.activeDayKey;
+      const box = document.getElementById('pasteRawText');
+      if (!dk || !state.days[dk] || !box) return;
+      state.days[dk].rawMatrix = box.value;
+      saveState();
+      loadMatrixForDay(dk);
+      showToast('تم حفظ المصفوفة في هذا اليوم بنجاح.', 'success');
+    }
+
+    function clearCurrentDayMatrix() {
+      const box = document.getElementById('pasteRawText');
+      if (box) box.value = '';
+      saveDraftMatrixForActiveDay();
+    }
+
+    function openAttendanceMatrix() {
+      openUploadModal('paste');
+      loadMatrixForDay(state.activeDayKey);
+      const box = document.getElementById('pasteRawText');
+      if (box) setTimeout(() => box.focus(), 80);
+    }
 
     function openUploadModal(tab = 'pdf') {
       closeAllDropdowns(); pendingImports = [];
@@ -3700,7 +3777,7 @@
       }
       if (!records.length) { showToast('لم أتعرف على صفوف صالحة. تأكد أن كل صف يحتوي رقم هوية من 10 أرقام.', 'error'); return; }
       const meta=extractDateMetadataFromText(raw,'مصفوفة حضوري');
-      pendingImports=[{dayKey:meta.dayKey,label:meta.label,schoolName:state.settings.defaultSchool,sourceFile:'مصفوفة حضوري الملصوقة',isSample:false,shiftStart:state.settings.shiftStart,shiftEnd:state.settings.shiftEnd,records}];
+      pendingImports=[{dayKey:meta.dayKey,label:meta.label,schoolName:state.settings.defaultSchool,sourceFile:'مصفوفة حضوري الملصوقة',rawMatrix:raw,isSample:false,shiftStart:state.settings.shiftStart,shiftEnd:state.settings.shiftEnd,records}];
       renderParsedPreview(); showToast(`تم تحليل ${records.length} صفاً. راجع المعاينة قبل الاعتماد.`, 'success');
     }
 
