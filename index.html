@@ -215,9 +215,6 @@
           <button type="button" onclick="openMonthlyAccountability()" class="inline-flex items-center gap-1.5 rounded-xl bg-violet-500 hover:bg-violet-400 px-3.5 py-2 text-xs font-bold text-white shadow-sm ring-1 ring-white/15 transition cursor-pointer">
             📄 المساءلة
           </button>
-          <button onclick="openUploadModal('pdf')" class="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 px-3.5 py-2 text-xs font-bold text-slate-900 shadow-sm transition cursor-pointer">
-            📄 استيراد PDF
-          </button>
           <button type="button" onclick="openAttendanceMatrix()" class="inline-flex items-center gap-1.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 px-3.5 py-2 text-xs font-bold text-white shadow-sm ring-1 ring-white/15 transition cursor-pointer">▦ مصفوفة الحضور</button>
           <button id="teacherPortalCopyBtn" type="button" onclick="copyTeacherPortalUrl()" title="نسخ رابط بوابة المعلم لإرساله للمعلمين" class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 px-3.5 py-2 text-xs font-bold text-white shadow-sm ring-1 ring-white/15 transition cursor-pointer">🔗 بوابة المعلم</button>
           <a id="masfofaQuickLink" href="https://school1school2-stack.github.io/Masfofa/" target="_blank" rel="noopener noreferrer" title="فتح موقع تحويل ملف PDF مصفوف" class="inline-flex items-center gap-1.5 rounded-xl bg-teal-500 hover:bg-teal-400 px-3.5 py-2 text-xs font-bold text-white shadow-sm ring-1 ring-white/15 transition cursor-pointer">📑 تحويل ملف PDF مصفوف</a>
@@ -242,9 +239,6 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
-          <button onclick="openUploadModal('pdf')" class="rounded-xl bg-amber-400 hover:bg-amber-300 border border-amber-500/30 px-3 py-1.5 text-xs font-bold text-slate-900 shadow-sm transition cursor-pointer">
-            📄 رفع PDF
-          </button>
           <button onclick="toggleViewMode()" class="rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-3 py-1.5 text-xs font-bold text-indigo-800 transition cursor-pointer">
             🧮 <span id="viewModeToggleText">المجموع التراكمي لكل الأيام</span>
           </button>
@@ -263,22 +257,6 @@
 
     <!-- المحتوى الرئيسي -->
     <main class="flex-1 mx-auto w-full max-w-7xl px-4 py-4 space-y-4">
-      <!-- أداة رفع ملف PDF السريعة والبارزة -->
-      <div class="rounded-2xl border-2 border-dashed border-amber-400 bg-amber-50/80 px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-sm">
-        <div class="flex items-center gap-3">
-          <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-400 text-slate-900 text-lg font-bold shadow-sm">
-            📄
-          </div>
-          <div>
-            <p class="text-xs sm:text-sm font-bold text-slate-800">استيراد تقرير حضوري اليومي (PDF)</p>
-            <p class="text-[11px] text-slate-600">اضغط لرفع ملف PDF أو اسحبه وأفلته مباشرة فوق الشاشة ليُحفظ في السجل والسحابة تلقائياً</p>
-          </div>
-        </div>
-        <button type="button" onclick="openUploadModal('pdf')" class="inline-flex items-center gap-2 rounded-xl bg-huduri-700 hover:bg-huduri-800 px-5 py-2.5 text-xs font-bold text-white shadow-sm transition cursor-pointer">
-          ⬆️ اختيار ورفع ملف PDF
-        </button>
-      </div>
-
       <!-- شريط حالة الحساب -->
       <div class="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-white border border-slate-200 px-4 py-2 text-[11px] text-slate-600 shadow-sm">
         <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
