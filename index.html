@@ -5179,7 +5179,7 @@
  <header class="flex items-center justify-between"><h2 class="text-base font-extrabold text-violet-900">المساءلات الإلكترونية</h2><button onclick="closeEAAdmin()" class="border rounded-lg px-3 py-2 text-xs font-bold">العودة للنموذج ✕</button></header>
  <p id="eaAdminHint" class="text-xs text-violet-800"></p><p id="eaAdminStatus" role="status" class="rounded-lg bg-slate-100 p-3 text-xs font-bold"></p>
  <div id="eaAdminLogin" class="hidden space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3"><p class="text-xs font-bold">اعتماد جهاز المسؤول</p><p id="eaAdminRequestNote" class="text-xs">سيُرسل طلب التفعيل تلقائياً إلى السحابة، دون رمز أو كلمة مرور.</p><button type="button" onclick="eaAdminConnect()" class="bg-violet-700 text-white rounded-lg px-3 py-2 text-xs font-bold">تحديث الاتصال</button></div>
- <div id="eaAdminControls" class="hidden space-y-3"><div class="flex flex-wrap gap-2"><button onclick="setEAAdminFilter('sent')" class="bg-amber-100 text-amber-900 rounded-lg px-3 py-2 text-xs font-bold">المرسلة</button><button onclick="setEAAdminFilter('completed')" class="bg-emerald-100 text-emerald-900 rounded-lg px-3 py-2 text-xs font-bold">المكتملة</button><button onclick="closeEAAdmin()" class="border rounded-lg px-3 py-2 text-xs">العودة للنموذج</button></div><details class="border border-violet-200 rounded-xl p-3 bg-violet-50"><summary class="text-xs font-bold cursor-pointer">طلبات اعتماد أجهزة المعلمين <span id="eaApproveCount"></span></summary><p class="text-xs mt-2">اعتمد الجهاز بعد التحقق من المعلم شخصياً ومطابقة وقت الطلب.</p><p id="eaApproveStatus" role="status" class="text-xs font-bold mt-2"></p><div id="eaApproveRequests" class="space-y-2 mt-2"></div></details><div id="eaAdminCounts" class="text-sm font-bold"></div><div id="eaAdminList" class="space-y-3"></div></div>
+ <div id="eaAdminControls" class="hidden space-y-3"><div class="flex flex-wrap gap-2"><button onclick="setEAAdminFilter('sent')" class="bg-amber-100 text-amber-900 rounded-lg px-3 py-2 text-xs font-bold">المرسلة</button><button onclick="setEAAdminFilter('completed')" class="bg-emerald-100 text-emerald-900 rounded-lg px-3 py-2 text-xs font-bold">المكتملة</button><button onclick="closeEAAdmin()" class="border rounded-lg px-3 py-2 text-xs">العودة للنموذج</button></div><details class="border border-violet-200 rounded-xl p-3 bg-violet-50"><summary class="text-xs font-bold cursor-pointer">طلبات اعتماد أجهزة المعلمين <span id="eaApproveCount"></span></summary><p class="text-xs mt-2">اعتمد الجهاز بعد التحقق من المعلم شخصياً ومطابقة وقت الطلب.</p><p id="eaApproveStatus" role="status" class="text-xs font-bold mt-2"></p><div id="eaApproveRequests" class="space-y-2 mt-2"></div></details><details class="border border-indigo-200 rounded-xl p-3 bg-indigo-50"><summary class="text-xs font-bold cursor-pointer">أجهزة المسؤولين <span id="eaAdminDeviceCount"></span></summary><p class="text-xs mt-2">اعتماد جهاز جديد يمنحه صلاحية المسؤول كاملة. طابق اسم الجهاز المختصر الظاهر على الجهاز الجديد قبل الاعتماد، ولا تعتمد أجهزة مشتركة أو مجهولة.</p><p id="eaAdminDeviceStatus" role="status" class="text-xs font-bold mt-2"></p><div id="eaAdminDeviceRequests" class="space-y-2 mt-2"></div><p class="text-xs font-bold mt-3">الأجهزة المعتمدة</p><div id="eaAdminApprovedDevices" class="space-y-2 mt-1"></div></details><div id="eaAdminCounts" class="text-sm font-bold"></div><div id="eaAdminList" class="space-y-3"></div></div>
  </section></div><style>#eaAdminList td,#eaAdminList th{border:1px solid #cbd5e1;padding:5px;text-align:center}</style>
 <script>
 // Electronic accountability: access is enforced by Firestore security rules.
@@ -5241,7 +5241,7 @@ const EA = (() => {
     const access=await db().collection(ACCESS).doc(user.uid).get({source:'server'});
     const a=access.data();
     if(!access.exists||a.role!==kind||(kind==='teacher'&&String(a.teacherId)!==String(teacherId))) {
-      const e=new Error(kind==='admin'?'اعتمد جهاز المسؤول مرة واحدة في Firebase.':'يحتاج هذا الجهاز إلى اعتماد من المسؤول مرة واحدة.');
+      const e=new Error(kind==='admin'?'اعتمد جهاز المسؤول من جهاز مسؤول معتمد سابقاً، أو من Firebase لأول جهاز.':'يحتاج هذا الجهاز إلى اعتماد من المسؤول مرة واحدة.');
       e.code='ea/not-approved';throw e;
     }
     return {user,a};
@@ -5257,7 +5257,7 @@ let eaAdminUnsub=null, eaAdminRequestsUnsub=null, eaAdminRecords=[], eaAdminFilt
 const eaAdminEl=id=>document.getElementById(id);
 function eaAdminStatus(msg){eaAdminEl('eaAdminStatus').textContent=msg;}
 function eaAdminAllowed(){return sessionStorage.getItem('huduri_admin_auth')==='1'&&!document.documentElement.classList.contains('teacher-public-mode');}
-function eaAdminStop(){++eaAdminGeneration; if(eaAdminRequestsUnsub){eaAdminRequestsUnsub();eaAdminRequestsUnsub=null;} if(eaAdminUnsub){eaAdminUnsub();eaAdminUnsub=null;}eaAdminRecords=[];const list=eaAdminEl('eaAdminList');if(list)list.replaceChildren();const stats=eaAdminEl('eaAdminCounts');if(stats)stats.textContent='';}
+function eaAdminStop(){stopEAAdminDevices();++eaAdminGeneration; if(eaAdminRequestsUnsub){eaAdminRequestsUnsub();eaAdminRequestsUnsub=null;} if(eaAdminUnsub){eaAdminUnsub();eaAdminUnsub=null;}eaAdminRecords=[];const list=eaAdminEl('eaAdminList');if(list)list.replaceChildren();const stats=eaAdminEl('eaAdminCounts');if(stats)stats.textContent='';}
 function closeEAAdmin(){eaAdminStop();eaAdminEl('eaAdminModal').classList.add('hidden');}
 function eaAdminLogout(){closeEAAdmin();}
 async function openEAAdmin(message=''){
@@ -5272,7 +5272,7 @@ async function eaAdminConnect(){
  eaAdminEl('eaAdminLogin').classList.add('hidden');
  try{
   await EA.role('admin'); if(generation!==eaAdminGeneration)return;
-  eaAdminEl('eaAdminControls').classList.remove('hidden'); listenEARequests(generation); eaAdminStatus('متصل — المساءلات تتحدث تلقائياً.');
+  eaAdminEl('eaAdminControls').classList.remove('hidden'); listenEARequests(generation); listenEAAdminDevices(generation); eaAdminStatus('متصل — المساءلات تتحدث تلقائياً.');
   eaAdminUnsub=EA.db().collection(EA.COL).onSnapshot({includeMetadataChanges:true},snap=>{
    if(generation!==eaAdminGeneration)return;
    if(snap.metadata.fromCache){eaAdminStatus('بانتظار اتصال الخادم…');return;}
@@ -5285,9 +5285,70 @@ async function eaAdminConnect(){
    try{
       const result=await EA.requestDevice('admin','');
       if(generation!==eaAdminGeneration)return;
-      eaAdminEl('eaAdminRequestNote').textContent=result==='approved'?'الجهاز معتمد؛ تحقق من إعداد تفعيل السحابة.':'تم إرسال طلب اعتماد المسؤول إلى السحابة. اعتمد الطلب مرة واحدة من Firebase.';
+      const user=await EA.device();
+      if(generation!==eaAdminGeneration)return;
+      eaAdminEl('eaAdminRequestNote').textContent=result==='approved'?'الجهاز معتمد؛ تحقق من إعداد تفعيل السحابة.':'طلب اعتماد '+eaAdminDeviceLabel(user.uid)+' جاهز. افتح أجهزة المسؤولين من جهازك المعتمد سابقاً وطابق الاسم ثم اضغط اعتماد. لأول جهاز فقط استخدم Firebase.';
+      if(result==='pending')eaAdminPairUnsub=EA.db().collection(EA.ACCESS).doc(user.uid).onSnapshot(snap=>{
+       if(generation!==eaAdminGeneration||snap.metadata.fromCache||!snap.exists)return;
+       if(snap.data().role==='admin')eaAdminConnect();
+      },()=>{});
    }catch(err){if(generation===eaAdminGeneration)eaAdminEl('eaAdminRequestNote').textContent=EA.err(err);}
  }}
+}
+let eaAdminPairUnsub=null,eaAdminDeviceReqUnsub=null,eaAdminDeviceAccessUnsub=null,eaAdminDeviceReqs=[],eaAdminDeviceAccess=[];
+let eaAdminDevicesReady=false,eaAdminRequestsReady=false;
+function eaAdminDeviceLabel(uid){return 'جهاز '+String(uid).slice(-8);}
+function stopEAAdminDevices(){
+ for(const fn of [eaAdminPairUnsub,eaAdminDeviceReqUnsub,eaAdminDeviceAccessUnsub])if(fn)fn();
+ eaAdminPairUnsub=eaAdminDeviceReqUnsub=eaAdminDeviceAccessUnsub=null;
+ eaAdminDeviceReqs=[];eaAdminDeviceAccess=[];eaAdminDevicesReady=eaAdminRequestsReady=false;
+}
+function listenEAAdminDevices(generation){
+ eaAdminEl('eaAdminDeviceRequests').textContent='جارٍ تحميل الطلبات…';
+ eaAdminEl('eaAdminApprovedDevices').textContent='جارٍ تحميل الأجهزة…';
+ eaAdminEl('eaAdminDeviceStatus').textContent='';
+ eaAdminDeviceReqUnsub=EA.db().collection(EA.REQUESTS).where('role','==','admin').onSnapshot({includeMetadataChanges:true},snap=>{
+  if(generation!==eaAdminGeneration||snap.metadata.fromCache)return;
+  eaAdminDeviceReqs=snap.docs.map(d=>({key:d.id,...d.data()}));eaAdminRequestsReady=true;renderEAAdminDevices();
+ },e=>{if(generation===eaAdminGeneration)eaAdminEl('eaAdminDeviceRequests').textContent=EA.err(e);});
+ eaAdminDeviceAccessUnsub=EA.db().collection(EA.ACCESS).where('role','==','admin').onSnapshot({includeMetadataChanges:true},snap=>{
+  if(generation!==eaAdminGeneration||snap.metadata.fromCache)return;
+  eaAdminDeviceAccess=snap.docs.map(d=>({key:d.id,...d.data()}));eaAdminDevicesReady=true;renderEAAdminDevices();
+ },e=>{if(generation===eaAdminGeneration)eaAdminEl('eaAdminApprovedDevices').textContent=EA.err(e);});
+}
+function renderEAAdminDevices(){
+ if(!eaAdminDevicesReady||!eaAdminRequestsReady)return;
+ const approved=new Set(eaAdminDeviceAccess.map(r=>r.key)), current=EA.auth().currentUser?.uid;
+ const pending=eaAdminDeviceReqs.filter(r=>!approved.has(r.key)).sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));
+ eaAdminEl('eaAdminDeviceCount').textContent='('+pending.length+' طلب)';
+ const list=eaAdminEl('eaAdminDeviceRequests');list.replaceChildren();
+ if(!pending.length)list.textContent='لا توجد طلبات اعتماد جديدة.';
+ for(const r of pending){
+  const row=document.createElement('div');row.className='rounded-lg border bg-white p-2 flex flex-wrap items-center justify-between gap-2';
+  const label=document.createElement('span');label.className='text-xs font-bold';label.textContent=eaAdminDeviceLabel(r.key)+' — '+EA.ts(r.createdAt);
+  const b=document.createElement('button');b.type='button';b.className='rounded-lg bg-indigo-700 text-white px-3 py-2 text-xs font-bold disabled:opacity-50';b.textContent='اعتماد جهاز المسؤول';b.onclick=()=>approveEAAdminDevice(r,b);row.append(label,b);list.append(row);
+ }
+ const devices=eaAdminEl('eaAdminApprovedDevices');devices.replaceChildren();
+ for(const r of eaAdminDeviceAccess){
+  const row=document.createElement('p');row.className='rounded-lg border bg-white p-2 text-xs';row.textContent=eaAdminDeviceLabel(r.key)+(r.key===current?' — هذا الجهاز':' — معتمد');devices.append(row);
+ }
+}
+async function approveEAAdminDevice(r,b){
+ if(!eaAdminAllowed()||!r?.key||r.role!=='admin')return;
+ const status=eaAdminEl('eaAdminDeviceStatus');
+ if(!confirm('هل طابقت '+eaAdminDeviceLabel(r.key)+' مع الاسم الظاهر على جهازك الجديد وتأكدت أنه لك؟ سيحصل على صلاحيات المسؤول كاملة.'))return;
+ b.disabled=true;
+ try{
+  const {user}=await EA.role('admin');if(user.uid===r.key)throw new Error('هذا الجهاز معتمد بالفعل.');
+  const db=EA.db(),requestRef=db.collection(EA.REQUESTS).doc(r.key),accessRef=db.collection(EA.ACCESS).doc(r.key);
+  await db.runTransaction(async tx=>{
+   const snap=await tx.get(requestRef),a=snap.data();
+   if(!snap.exists||a.role!=='admin'||a.teacherId!=='')throw new Error('تغير الطلب أو اعتُمد مسبقاً.');
+   tx.set(accessRef,{role:'admin',teacherId:''});tx.delete(requestRef);
+  });
+  status.textContent='تم اعتماد جهاز المسؤول بنجاح.';
+ }catch(e){status.textContent=EA.err(e);}
+ finally{b.disabled=false;}
 }
 function listenEARequests(generation){
  eaAdminEl('eaApproveRequests').textContent='جارٍ تحميل طلبات الاعتماد…';
@@ -5373,7 +5434,7 @@ async function sendElectronicAccountability(){
  }catch(e){
   let message='لم تُرسل المساءلة: '+EA.err(e);
   if(e?.code==='ea/not-approved'){
-    try{await EA.requestDevice('admin','');message='لم تُرسل المساءلة بعد. أُرسل طلب اعتماد المسؤول تلقائياً إلى Firebase؛ اعتمده مرة واحدة ثم أعد الإرسال.';}
+    try{await EA.requestDevice('admin','');message='لم تُرسل المساءلة بعد. افتح المرسلة والمكتملة ثم اعتمد هذا الجهاز من جهاز مسؤول معتمد سابقاً، وأعد الإرسال.';}
     catch(err){message='لم تُرسل المساءلة: '+EA.err(err);}
   }
   form.setElectronicSendStatus(message);
