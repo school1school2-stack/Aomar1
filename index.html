@@ -293,32 +293,32 @@
 
       <!-- بطاقات الإحصائيات (KPIs) -->
       <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
-        <div class="rounded-2xl bg-white border border-slate-200 p-4 shadow-card">
+        <div class="rounded-2xl bg-white border border-slate-200 p-4 shadow-card text-right cursor-pointer hover:shadow-md hover:ring-2 hover:ring-emerald-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600 transition" role="button" tabindex="0" onclick="openKpiDetails('present')" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();openKpiDetails('present');}">
           <div id="kpiPresentTitle" class="text-[11px] font-bold text-emerald-700">إجمالي المعلمين / الحضور</div>
           <div class="mt-1 flex items-baseline gap-1.5">
             <span id="kpiPresentCount" class="text-2xl font-bold text-emerald-800 tabular-nums">0</span>
             <span id="kpiTotalCount" class="text-xs font-semibold text-slate-400">من 0</span>
           </div>
         </div>
-        <div class="rounded-2xl bg-white border border-amber-200/80 p-4 shadow-card">
+        <div class="rounded-2xl bg-white border border-amber-200/80 p-4 shadow-card text-right cursor-pointer hover:shadow-md hover:ring-2 hover:ring-emerald-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600 transition" role="button" tabindex="0" onclick="openKpiDetails('late')" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();openKpiDetails('late');}">
           <div id="kpiLateTitle" class="text-[11px] font-bold text-amber-800">مجموع التأخر اليومي</div>
           <div id="kpiLateTime" class="mt-1 text-2xl font-bold text-amber-900 tabular-nums">00:00</div>
           <div id="kpiLateSub" class="text-[11px] text-amber-700">0 متأخرين</div>
         </div>
-        <div class="rounded-2xl bg-white border border-rose-200/80 p-4 shadow-card">
+        <div class="rounded-2xl bg-white border border-rose-200/80 p-4 shadow-card text-right cursor-pointer hover:shadow-md hover:ring-2 hover:ring-emerald-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600 transition" role="button" tabindex="0" onclick="openKpiDetails('early')" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();openKpiDetails('early');}">
           <div id="kpiEarlyTitle" class="text-[11px] font-bold text-rose-800">مجموع الانصراف المبكر</div>
           <div id="kpiEarlyTime" class="mt-1 text-2xl font-bold text-rose-900 tabular-nums">00:00</div>
           <div id="kpiEarlySub" class="text-[11px] text-rose-700">0 منصرفين</div>
         </div>
-        <div class="rounded-2xl kpi-hero-gradient text-white p-4 shadow-hero">
+        <div class="rounded-2xl kpi-hero-gradient text-white p-4 shadow-hero text-right cursor-pointer hover:shadow-md hover:ring-2 hover:ring-emerald-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600 transition" role="button" tabindex="0" onclick="openKpiDetails('grand')" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();openKpiDetails('grand');}">
           <div class="flex items-center justify-between gap-1">
             <span id="kpiGrandTitle" class="text-[11px] font-bold text-emerald-100">المجموع الكلي</span>
-            <span id="kpiPermBadge" class="rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-bold">استئذان: 0</span>
+            <button type="button" id="kpiPermBadge" onclick="event.stopPropagation();openKpiDetails('perm')" class="rounded-full bg-white/15 hover:bg-white/30 px-2 py-0.5 text-[10px] font-bold">استئذان: 0</button>
           </div>
           <div id="kpiGrandTime" class="mt-1 text-2xl font-bold tabular-nums">00:00</div>
           <div id="kpiGrandMins" class="text-[11px] text-emerald-100/90">0 دقيقة إجمالاً</div>
         </div>
-        <div class="rounded-2xl bg-white border border-slate-200 p-4 shadow-card col-span-2 lg:col-span-1">
+        <div class="rounded-2xl bg-white border border-slate-200 p-4 shadow-card col-span-2 lg:col-span-1 text-right cursor-pointer hover:shadow-md hover:ring-2 hover:ring-emerald-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600 transition" role="button" tabindex="0" onclick="openKpiDetails('absent')" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();openKpiDetails('absent');}">
           <div id="kpiAbsentTitle" class="text-[11px] font-bold text-slate-700">غائبو اليوم والإجازات</div>
           <div id="kpiAbsentCount" class="mt-1 text-2xl font-bold text-rose-700 tabular-nums">0</div>
           <div id="kpiAbsentBreakdown" class="text-[11px] text-slate-500">0 غياب • 0 إجازة</div>
@@ -823,6 +823,13 @@
     </footer>
   </div>
 
+  <div id="kpiDetailsModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-3 sm:p-5 no-print" role="dialog" aria-modal="true" aria-labelledby="kpiDetailsTitle">
+    <section class="w-full max-w-5xl max-h-[92vh] flex flex-col bg-white rounded-3xl shadow-2xl overflow-hidden">
+      <header class="huduri-header-gradient text-white px-5 py-4 flex items-center justify-between gap-3"><div><h2 id="kpiDetailsTitle" class="font-bold text-base"></h2><p id="kpiDetailsPeriod" class="text-xs text-emerald-100 mt-1"></p></div><button type="button" onclick="closeModal('kpiDetailsModal')" class="rounded-xl bg-white/15 px-3 py-2 text-xs font-bold">إغلاق ✕</button></header>
+      <div class="p-3 sm:p-4 border-b space-y-3"><div id="kpiDetailsFilters" class="flex flex-wrap gap-2"></div><div class="flex flex-wrap items-center gap-2 justify-between"><input id="kpiDetailsSearch" type="search" placeholder="بحث باسم المعلم" aria-label="بحث باسم المعلم" oninput="renderKpiDetails()" class="rounded-xl border border-slate-300 px-3 py-2 text-sm w-full sm:w-60"><p id="kpiDetailsCount" class="text-xs font-bold text-huduri-900"></p></div></div>
+      <div id="kpiDetailsList" class="overflow-y-auto p-3 sm:p-4 grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+    </section>
+  </div>
   <!-- ========================= نافذة الإعدادات ========================= -->
   <div id="settingsModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-3 sm:p-5 no-print">
     <div class="w-full max-w-xl max-h-[92vh] flex flex-col rounded-3xl bg-white shadow-2xl overflow-hidden animate-fade-slide">
@@ -836,39 +843,27 @@
         </button>
       </div>
       <form onsubmit="saveSettings(event)" class="flex-1 overflow-y-auto p-5 space-y-4">
-        <div>
-          <p class="text-xs font-bold text-slate-700 mb-2">نظام الدوام الرسمي (يحسب نهاية الدوام تلقائياً حسب يوم الأسبوع):</p>
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            <button type="button" onclick="applyScheduleSystem('summer')" class="rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 p-2.5 text-[11px] font-bold text-amber-900 text-right cursor-pointer">
-              <div class="text-xs mb-1">☀️ النظام الصيفي</div>
-              <div>بدء: <span class="tabular-nums">06:15</span></div>
-              <div class="text-[10px] font-semibold">أحد/اثنين: <span class="tabular-nums">12:45</span></div>
-              <div class="text-[10px] font-semibold">ثلاثاء/أربعاء/خميس: <span class="tabular-nums">11:55</span></div>
-            </button>
-            <button type="button" onclick="applyScheduleSystem('winter')" class="rounded-xl border border-sky-200 bg-sky-50 hover:bg-sky-100 p-2.5 text-[11px] font-bold text-sky-900 text-right cursor-pointer">
-              <div class="text-xs mb-1">❄️ النظام الشتوي</div>
-              <div>بدء: <span class="tabular-nums">06:45</span></div>
-              <div class="text-[10px] font-semibold">أحد/اثنين: <span class="tabular-nums">13:15</span></div>
-              <div class="text-[10px] font-semibold">ثلاثاء/أربعاء/خميس: <span class="tabular-nums">12:25</span></div>
-            </button>
-            <button type="button" onclick="applyScheduleSystem('ramadan')" class="rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 p-2.5 text-[11px] font-bold text-emerald-900 text-right cursor-pointer">
-              <div class="text-xs mb-1">🌙 رمضان الكريم</div>
-              <div>بدء: <span class="tabular-nums">09:00</span></div>
-              <div class="text-[10px] font-semibold">أحد/اثنين: <span class="tabular-nums">13:20</span></div>
-              <div class="text-[10px] font-semibold">ثلاثاء/أربعاء/خميس: <span class="tabular-nums">12:30</span></div>
-            </button>
+        <div class="space-y-3">
+          <label class="block text-xs font-bold text-slate-700">النظام النشط للحساب<select id="setActiveScheduleSystem" class="block w-full rounded-xl border border-slate-300 p-2 mt-1 text-sm font-bold"><option value="summer">النظام الصيفي</option><option value="winter">النظام الشتوي</option><option value="ramadan">رمضان</option></select></label><p class="text-xs font-bold text-slate-700">اختر الموسم الذي تريد تعديل توقيته</p>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2" id="scheduleSeasonCards">
+            <button type="button" data-schedule-system="summer" onclick="applyScheduleSystem('summer')" class="rounded-xl border border-amber-200 bg-amber-50 p-2.5 text-[11px] text-amber-900 text-right cursor-pointer"><strong>☀️ النظام الصيفي</strong><span id="scheduleSummarySummer" class="block mt-1"></span></button>
+            <button type="button" data-schedule-system="winter" onclick="applyScheduleSystem('winter')" class="rounded-xl border border-sky-200 bg-sky-50 p-2.5 text-[11px] text-sky-900 text-right cursor-pointer"><strong>❄️ النظام الشتوي</strong><span id="scheduleSummaryWinter" class="block mt-1"></span></button>
+            <button type="button" data-schedule-system="ramadan" onclick="applyScheduleSystem('ramadan')" class="rounded-xl border border-emerald-200 bg-emerald-50 p-2.5 text-[11px] text-emerald-900 text-right cursor-pointer"><strong>🌙 رمضان الكريم</strong><span id="scheduleSummaryRamadan" class="block mt-1"></span></button>
           </div>
-          <input type="hidden" id="setScheduleSystem" value="winter" />
-        </div>
-
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">بداية الدوام الرسمي</label>
-            <input id="setShiftStart" type="time" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold tabular-nums text-center" />
-          </div>
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">نهاية الدوام الرسمي</label>
-            <input id="setShiftEnd" type="time" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold tabular-nums text-center" />
+          <input type="hidden" id="setScheduleSystem" value="winter">
+          <div class="rounded-2xl border border-slate-200 p-3 space-y-3">
+            <p id="scheduleEditTitle" class="text-xs font-bold text-huduri-900"></p>
+            <div class="grid grid-cols-[1fr_1fr_1fr] gap-2 items-center text-[11px] sm:text-xs">
+              <strong>أيام الأسبوع</strong><strong>وقت الحضور</strong><strong>وقت الانصراف</strong>
+              <span class="font-bold text-slate-700">الأحد والاثنين</span>
+              <input id="setSunMonStart" type="time" required aria-label="وقت حضور الأحد والاثنين" onchange="updateScheduleDraft()" class="min-w-0 w-full rounded-lg border border-slate-300 p-2 text-sm font-bold text-center">
+              <input id="setSunMonEnd" type="time" required aria-label="وقت انصراف الأحد والاثنين" onchange="updateScheduleDraft()" class="min-w-0 w-full rounded-lg border border-slate-300 p-2 text-sm font-bold text-center">
+              <span class="font-bold text-slate-700">الثلاثاء والأربعاء والخميس</span>
+              <input id="setTueThuStart" type="time" required aria-label="وقت حضور الثلاثاء والأربعاء والخميس" onchange="updateScheduleDraft()" class="min-w-0 w-full rounded-lg border border-slate-300 p-2 text-sm font-bold text-center">
+              <input id="setTueThuEnd" type="time" required aria-label="وقت انصراف الثلاثاء والأربعاء والخميس" onchange="updateScheduleDraft()" class="min-w-0 w-full rounded-lg border border-slate-300 p-2 text-sm font-bold text-center">
+            </div>
+            <p id="scheduleEditError" role="alert" class="text-xs text-rose-700 font-bold"></p>
+            <p class="text-[11px] text-slate-500">يمكن تعديل جميع المواسم قبل الحفظ. النظام النشط أعلاه يُطبق في الحساب الرياضي على السجلات اليومية والتراكمية.</p>
           </div>
         </div>
 
@@ -3095,32 +3090,34 @@ THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
       },
     };
 
-    function getShiftForDayKey(dayKey, systemKey = null) {
-      const sys = SCHEDULE_PRESETS[systemKey || state.settings.scheduleSystem || 'winter'] || SCHEDULE_PRESETS.winter;
-      let isTueWedThu = false;
-      if (dayKey && /^\d{4}-\d{2}-\d{2}$/.test(dayKey)) {
-        const dt = new Date(`${dayKey}T12:00:00`);
-        const dow = dt.getDay(); // 0=الأحد, 1=الاثنين, 2=الثلاثاء, 3=الأربعاء, 4=الخميس
-        if (dow === 2 || dow === 3 || dow === 4) isTueWedThu = true;
+    function validScheduleTime(value) { return typeof value==='string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value); }
+    function readScheduleProfiles(settings) {
+      const result={};
+      for(const [key,preset] of Object.entries(SCHEDULE_PRESETS)){
+        const saved=settings?.scheduleProfiles?.[key];
+        const pair=(group,defaultEnd)=>{
+          const p=saved?.[group];
+          return validScheduleTime(p?.start)&&validScheduleTime(p?.end)&&p.end>p.start
+            ? {start:p.start,end:p.end} : {start:preset.start,end:defaultEnd};
+        };
+        result[key]={sunMon:pair('sunMon',preset.endSunMon),tueThu:pair('tueThu',preset.endTueWedThu)};
       }
-      return {
-        start: sys.start,
-        end: isTueWedThu ? sys.endTueWedThu : sys.endSunMon,
-        systemName: sys.name,
-        dayGroupLabel: isTueWedThu ? 'ثلاثاء/أربعاء/خميس' : 'أحد/اثنين',
-      };
+      return result;
     }
-
-    function getOfficialShift(dayObj) {
-      if (dayObj && dayObj.dayKey) {
-        return getShiftForDayKey(dayObj.dayKey, state.settings.scheduleSystem || 'winter');
-      }
-      return {
-        start: (dayObj && dayObj.shiftStart) || state.settings.shiftStart || '06:45',
-        end: (dayObj && dayObj.shiftEnd) || state.settings.shiftEnd || '13:15',
-      };
+    function resolveScheduledDay(settings,dayKey,systemKey=null){
+      const wanted=systemKey||settings?.scheduleSystem||'winter';
+      const season=Object.hasOwn(SCHEDULE_PRESETS,wanted)?wanted:'winter';
+      const dow=/^\d{4}-\d{2}-\d{2}$/.test(dayKey||'')?new Date(dayKey+'T12:00:00').getDay():0;
+      const shortDays=dow>=2&&dow<=4;
+      const p=readScheduleProfiles(settings)[season][shortDays?'tueThu':'sunMon'];
+      return {...p,systemKey:season,dayGroupLabel:shortDays?'ثلاثاء/أربعاء/خميس':'أحد/اثنين'};
     }
-
+    function getShiftForDayKey(dayKey,systemKey=null) {
+      const shift=resolveScheduledDay(state.settings,dayKey,systemKey);
+      return {...shift,systemName:SCHEDULE_PRESETS[shift.systemKey].name};
+    }
+    function getOfficialShift(dayObj){return getShiftForDayKey(dayObj?.dayKey||state.activeDayKey);}
+    
     function computeRecordMetrics(rec, dayObj) {
       const shift = getOfficialShift(dayObj);
       const shiftStartMin = timeToMins(shift.start) ?? 405;
@@ -3820,6 +3817,54 @@ THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
       bodyEl.innerHTML = `<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">${cards}</div>`;
     }
 
+    const KPI_DETAILS_LABELS={present:'المعلمون الحاضرون',late:'المعلمون المتأخرون',early:'الانصراف المبكر',grand:'التأخر والانصراف — المجموع الكلي',absent:'الغياب والإجازات',perm:'الاستئذانات',all:'جميع المعلمين'};
+    let kpiDetailsKind='present';
+    function getKpiEntries(kind,cumulative=state.viewMode==='cumulative',dayKey=state.activeDayKey){
+      let entries;
+      if(cumulative)entries=Object.values(buildCumulativeMap()).map(e=>({...e,cumulative:true,late:e.totalLateMin,early:e.totalEarlyMin,grand:e.totalEffectiveMin,perm:e.totalPermMin}));
+      else{
+        const day=state.days[dayKey],hidden=new Set(state.hiddenTeacherKeys||[]);
+        entries=(day?.records||[]).filter(rec=>!hidden.has(getTeacherIdentityKey(rec))).map(rec=>{
+          const m=computeRecordMetrics(rec,day),present=rec.status==='present';
+          return {key:getTeacherIdentityKey(rec),name:rec.name,rec,cumulative:false,presentDays:present?1:0,daysTotal:1,absentDays:rec.status==='absent'?1:0,leaveDays:!present&&rec.status!=='absent'?1:0,permDays:present&&rec.hasPermission?1:0,late:m.lateMin,early:m.earlyMin,grand:m.effectiveTotalMin,perm:m.permMin};
+        });
+      }
+      const matches=e=>kind==='all'||(kind==='present'&&e.presentDays>0)||(kind==='late'&&e.late>0)||(kind==='early'&&e.early>0)||(kind==='grand'&&e.grand>0)||(kind==='absent'&&e.absentDays+e.leaveDays>0)||(kind==='perm'&&e.permDays>0);
+      const score=e=>kind==='late'?e.late:kind==='early'?e.early:kind==='grand'?e.grand:kind==='perm'?e.perm:kind==='absent'?e.absentDays+e.leaveDays:0;
+      return entries.filter(matches).sort((a,b)=>score(b)-score(a)||String(a.name||'').localeCompare(String(b.name||''),'ar'));
+    }
+    function openKpiDetails(kind){
+      if(!Object.hasOwn(KPI_DETAILS_LABELS,kind))return;
+      kpiDetailsKind=kind;
+      document.getElementById('kpiDetailsSearch').value='';
+      renderKpiDetails();openModal('kpiDetailsModal');
+    }
+    function renderKpiDetails(){
+      const cumulative=state.viewMode==='cumulative',day=state.days[state.activeDayKey],kind=kpiDetailsKind;
+      document.getElementById('kpiDetailsTitle').textContent=KPI_DETAILS_LABELS[kind];
+      document.getElementById('kpiDetailsPeriod').textContent=cumulative?'تراكمي — جميع الأيام المحفوظة':day?.label||day?.dayKey||'لا يوجد يوم محدد';
+      const filters=document.getElementById('kpiDetailsFilters');filters.replaceChildren();
+      const labels={all:'الجميع',present:'حاضر',late:'تأخر',early:'انصراف مبكر',grand:'المجموع',absent:'غياب وإجازة',perm:'استئذان'};
+      for(const [key,label] of Object.entries(labels)){
+        const b=document.createElement('button');b.type='button';b.textContent=label;
+        b.className=key===kind?'rounded-lg bg-huduri-800 text-white px-3 py-1.5 text-xs font-bold':'rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 px-3 py-1.5 text-xs font-bold';
+        b.onclick=()=>{kpiDetailsKind=key;renderKpiDetails();};filters.append(b);
+      }
+      const all=getKpiEntries(kind,cumulative);
+      const q=normalizeArabic(document.getElementById('kpiDetailsSearch').value||'').trim();
+      const shown=all.filter(e=>!q||normalizeArabic(e.name||'').includes(q));
+      const total=kind==='late'?all.reduce((v,e)=>v+e.late,0):kind==='early'?all.reduce((v,e)=>v+e.early,0):kind==='grand'?all.reduce((v,e)=>v+e.grand,0):kind==='perm'?all.reduce((v,e)=>v+e.perm,0):null;
+      document.getElementById('kpiDetailsCount').textContent=shown.length+' من '+all.length+' معلم'+(total===null?'':' • مجموع الدقائق: '+total+' ('+minsToHHMM(total)+')');
+      const list=document.getElementById('kpiDetailsList');list.replaceChildren();
+      if(!shown.length){list.textContent='لا توجد سجلات مطابقة.';return;}
+      for(const e of shown){
+        const card=document.createElement('button');card.type='button';card.className='rounded-2xl border border-slate-200 bg-white hover:bg-emerald-50/60 hover:border-emerald-300 p-3 text-right shadow-sm space-y-2';
+        const status=e.cumulative?'حضور '+e.presentDays+'/'+e.daysTotal:e.presentDays?'حاضر':e.absentDays?'غائب':(e.rec?.leaveLabel||'إجازة');
+        const times=e.cumulative?'غياب: '+e.absentDays+' • إجازة: '+e.leaveDays:'الحضور: '+(e.rec?.checkIn||'—')+' • الانصراف: '+(e.rec?.checkOut||'—');
+        card.innerHTML='<div class="flex items-center justify-between gap-2"><strong class="text-sm text-huduri-900">'+escapeHtml(e.name||'معلم')+'</strong><span class="rounded-lg px-2 py-1 text-[10px] font-bold '+(e.absentDays?'bg-rose-50 text-rose-800':'bg-emerald-50 text-emerald-800')+'">'+escapeHtml(status)+'</span></div><p class="text-xs text-slate-600">'+escapeHtml(times)+'</p><div class="grid grid-cols-4 gap-1 text-center text-[10px]"><div class="bg-amber-50 rounded-lg p-2">تأخر<br><b>'+minsToHHMM(e.late)+'</b></div><div class="bg-rose-50 rounded-lg p-2">مبكر<br><b>'+minsToHHMM(e.early)+'</b></div><div class="bg-purple-50 rounded-lg p-2">استئذان<br><b>'+minsToHHMM(e.perm)+'</b></div><div class="bg-emerald-50 rounded-lg p-2">المجموع<br><b>'+minsToHHMM(e.grand)+'</b></div></div>'+(e.rec?.hasPermission&&e.rec?.permType?'<p class="text-xs text-purple-700">'+escapeHtml(e.rec.permType)+'</p>':'')+'<span class="text-xs font-bold text-huduri-700">عرض سجل المعلم ←</span>';
+        card.onclick=()=>{closeModal('kpiDetailsModal');openDetailByKey(e.key);};list.append(card);
+      }
+    }
     function calculateDayStats(day) {
       if (!day || !Array.isArray(day.records)) {
         return { total: 0, present: 0, absent: 0, absentPure: 0, leaveCount: 0, lateCount: 0, lateMins: 0, earlyCount: 0, earlyMins: 0, permCount: 0, permMins: 0, grandMins: 0 };
@@ -4016,6 +4061,7 @@ THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
 
       renderFilterPills();
       renderTable();
+      if(!document.getElementById("kpiDetailsModal")?.classList.contains("hidden"))renderKpiDetails();
       updateLastSavedUI();
     }
 
@@ -4339,9 +4385,10 @@ THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
 
     function quickFillPerm(type) {
       const ci = document.getElementById('editCheckIn').value, co = document.getElementById('editCheckOut').value;
+      const shift=getShiftForDayKey(state.activeDayKey);
       document.getElementById('editPermMinsOverride').value = '';
-      if (type === 'morning') { document.getElementById('editPermType').value = 'استئذان صباحي'; document.getElementById('editPermFrom').value = state.settings.shiftStart; document.getElementById('editPermTo').value = ci || state.settings.shiftStart; }
-      else { document.getElementById('editPermType').value = 'استئذان انصراف مبكر'; document.getElementById('editPermFrom').value = co || state.settings.shiftEnd; document.getElementById('editPermTo').value = state.settings.shiftEnd; }
+      if (type === 'morning') { document.getElementById('editPermType').value = 'استئذان صباحي'; document.getElementById('editPermFrom').value = shift.start; document.getElementById('editPermTo').value = ci || shift.start; }
+      else { document.getElementById('editPermType').value = 'استئذان انصراف مبكر'; document.getElementById('editPermFrom').value = co || shift.end; document.getElementById('editPermTo').value = shift.end; }
       document.getElementById('editPermIsMidday').checked = false;
       updateEditLiveCalc();
     }
@@ -4490,42 +4537,66 @@ THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
       openModal('detailModal');
     }
 
-    function openSettingsModal() {
-      closeAllDropdowns();
-      const curSys = state.settings.scheduleSystem || 'winter';
-      const sysInput = document.getElementById('setScheduleSystem');
-      if (sysInput) sysInput.value = curSys;
-      document.getElementById('setShiftStart').value = state.settings.shiftStart;
-      document.getElementById('setShiftEnd').value = state.settings.shiftEnd;
-      document.getElementById('setGrace').value = state.settings.graceMins;
-      document.getElementById('setDeductMins').value = state.settings.deductThresholdMins;
-      document.getElementById('setSchoolName').value = state.settings.defaultSchool;
-      document.querySelectorAll('input[name="calcMode"]').forEach((el) => { el.checked = el.value === state.settings.calcMode; });
-      document.querySelectorAll('input[name="permMode"]').forEach((el) => { el.checked = el.value === state.settings.permMode; });
+    let scheduleDraft=null;
+    function updateScheduleDraft(){
+      if(!scheduleDraft)return;
+      const key=document.getElementById('setScheduleSystem').value;
+      if(!scheduleDraft[key])return;
+      scheduleDraft[key]={sunMon:{start:document.getElementById('setSunMonStart').value,end:document.getElementById('setSunMonEnd').value},tueThu:{start:document.getElementById('setTueThuStart').value,end:document.getElementById('setTueThuEnd').value}};
+      refreshScheduleSummaries();
+    }
+    function refreshScheduleSummaries(){
+      for(const [key,p] of Object.entries(scheduleDraft||{})){
+        const id='scheduleSummary'+key[0].toUpperCase()+key.slice(1);
+        document.getElementById(id).innerHTML='أحد/اثنين: <b dir="ltr">'+escapeHtml(p.sunMon.start||'—')+' – '+escapeHtml(p.sunMon.end||'—')+'</b><br>ثلاثاء–خميس: <b dir="ltr">'+escapeHtml(p.tueThu.start||'—')+' – '+escapeHtml(p.tueThu.end||'—')+'</b>';
+      }
+    }
+    function showScheduleSystem(key){
+      const p=scheduleDraft[key];document.getElementById('setScheduleSystem').value=key;
+      document.getElementById('scheduleEditTitle').textContent='توقيت '+SCHEDULE_PRESETS[key].name;
+      for(const [id,val] of Object.entries({setSunMonStart:p.sunMon.start,setSunMonEnd:p.sunMon.end,setTueThuStart:p.tueThu.start,setTueThuEnd:p.tueThu.end}))document.getElementById(id).value=val;
+      document.querySelectorAll('[data-schedule-system]').forEach(b=>{const active=b.dataset.scheduleSystem===key;b.classList.toggle('ring-2',active);b.classList.toggle('ring-huduri-700',active);b.setAttribute('aria-pressed',String(active));});
+      document.getElementById('scheduleEditError').textContent='';refreshScheduleSummaries();
+    }
+    function openSettingsModal(){
+      closeAllDropdowns();scheduleDraft=readScheduleProfiles(state.settings);
+      const curSys=Object.hasOwn(SCHEDULE_PRESETS,state.settings.scheduleSystem)?state.settings.scheduleSystem:'winter';
+      document.getElementById('setActiveScheduleSystem').value=curSys;
+      showScheduleSystem(curSys);
+      document.getElementById('setGrace').value=state.settings.graceMins;
+      document.getElementById('setDeductMins').value=state.settings.deductThresholdMins;
+      document.getElementById('setSchoolName').value=state.settings.defaultSchool;
+      document.querySelectorAll('input[name="calcMode"]').forEach(el=>{el.checked=el.value===state.settings.calcMode;});
+      document.querySelectorAll('input[name="permMode"]').forEach(el=>{el.checked=el.value===state.settings.permMode;});
       openModal('settingsModal');
     }
-    function applyScheduleSystem(sysKey) {
-      const preset = SCHEDULE_PRESETS[sysKey];
-      if (!preset) return;
-      const sysInput = document.getElementById('setScheduleSystem');
-      if (sysInput) sysInput.value = sysKey;
-      const activeShift = getShiftForDayKey(state.activeDayKey, sysKey);
-      document.getElementById('setShiftStart').value = activeShift.start;
-      document.getElementById('setShiftEnd').value = activeShift.end;
-      showToast(`تم اختيار ${preset.name} (${activeShift.dayGroupLabel}: ${activeShift.start} - ${activeShift.end})`, 'info');
+    function applyScheduleSystem(sysKey){if(!scheduleDraft||!Object.hasOwn(SCHEDULE_PRESETS,sysKey))return;updateScheduleDraft();showScheduleSystem(sysKey);}
+    function validateScheduleDraft(profiles){
+      for(const [key,p] of Object.entries(profiles)){
+        for(const group of ['sunMon','tueThu']){
+          const slot=p[group];
+          if(!validScheduleTime(slot.start)||!validScheduleTime(slot.end)||slot.end<=slot.start)return {key,group};
+        }
+      }
+      return null;
     }
-    function applyShiftPreset(s, e) { document.getElementById('setShiftStart').value = s; document.getElementById('setShiftEnd').value = e; }
-    function saveSettings(event) {
-      event.preventDefault();
-      state.settings.scheduleSystem = document.getElementById('setScheduleSystem')?.value || 'winter';
-      state.settings.shiftStart = document.getElementById('setShiftStart').value || '06:45';
-      state.settings.shiftEnd = document.getElementById('setShiftEnd').value || '13:15';
-      state.settings.graceMins = Math.max(0, parseInt(document.getElementById('setGrace').value, 10) || 0);
-      state.settings.deductThresholdMins = Math.max(60, parseInt(document.getElementById('setDeductMins').value, 10) || 420);
-      state.settings.defaultSchool = document.getElementById('setSchoolName').value.trim() || MAIN_SCHOOL_DEFAULT;
-      state.settings.calcMode = document.querySelector('input[name="calcMode"]:checked')?.value || 'auto';
-      state.settings.permMode = document.querySelector('input[name="permMode"]:checked')?.value || 'separate';
-      saveState(); closeModal('settingsModal'); renderAll(); showToast('تم حفظ الإعدادات وإعادة حساب التوقيتات بدقة.', 'success');
+    function saveSettings(event){
+      event.preventDefault();updateScheduleDraft();
+      const invalid=validateScheduleDraft(scheduleDraft);
+      if(invalid){
+        showScheduleSystem(invalid.key);
+        document.getElementById('scheduleEditError').textContent='أدخل وقت حضور وانصراف صحيحين؛ الانصراف يجب أن يكون بعد الحضور ('+(invalid.group==='sunMon'?'الأحد والاثنين':'الثلاثاء إلى الخميس')+').';
+        return;
+      }
+      state.settings.scheduleSystem=document.getElementById('setActiveScheduleSystem').value||'winter';
+      state.settings.scheduleProfiles=JSON.parse(JSON.stringify(scheduleDraft));
+      const shift=getShiftForDayKey(state.activeDayKey);state.settings.shiftStart=shift.start;state.settings.shiftEnd=shift.end;
+      state.settings.graceMins=Math.max(0,parseInt(document.getElementById('setGrace').value,10)||0);
+      state.settings.deductThresholdMins=Math.max(60,parseInt(document.getElementById('setDeductMins').value,10)||420);
+      state.settings.defaultSchool=document.getElementById('setSchoolName').value.trim()||MAIN_SCHOOL_DEFAULT;
+      state.settings.calcMode=document.querySelector('input[name="calcMode"]:checked')?.value||'auto';
+      state.settings.permMode=document.querySelector('input[name="permMode"]:checked')?.value||'separate';
+      saveState();closeModal('settingsModal');renderAll();showToast('تم حفظ توقيتات المواسم وإعادة الحساب.','success');
     }
 
     function openAddTeacherModal() { closeAllDropdowns(); openModal('addTeacherModal'); }
@@ -4992,6 +5063,7 @@ THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
         })).filter((it) => it.str.length > 0);
 
         fullText += ' ' + items.map((x) => x.str).join(' ');
+        const pageShift=getShiftForDayKey(extractDateMetadataFromText(fullText,file.name).dayKey);
 
         const rows = [];
         for (const it of items) {
@@ -5096,8 +5168,8 @@ THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
               pdfEarly = parseDurationToMinutes(durSortedRTL[durSortedRTL.length - 1].t);
             } else if (durSortedRTL.length === 1) {
               const dVal = parseDurationToMinutes(durSortedRTL[0].t);
-              const shiftStartM = timeToMins(state.settings.shiftStart) ?? 405;
-              const shiftEndM = timeToMins(state.settings.shiftEnd) ?? 795;
+              const shiftStartM = timeToMins(pageShift.start) ?? 405;
+              const shiftEndM = timeToMins(pageShift.end) ?? 795;
               const inM = timeToMins(checkIn);
               const outM = timeToMins(checkOut);
               if (outM !== null && outM < shiftEndM && (inM === null || inM <= shiftStartM)) {
@@ -5112,7 +5184,7 @@ THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
             // احتياطي ذكي: إذا وُجد وقت انصراف أقل من نهاية الدوام ولم يُقرأ رقم الانصراف المبكر من العمود
             if (pdfEarly === 0 && checkOut) {
               const outM = timeToMins(checkOut);
-              const shiftEndM = timeToMins(state.settings.shiftEnd) ?? 795;
+              const shiftEndM = timeToMins(pageShift.end) ?? 795;
               if (outM !== null && outM < shiftEndM) {
                 pdfEarly = shiftEndM - outM;
               }
@@ -5133,10 +5205,11 @@ THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
       }
 
       const meta = extractDateMetadataFromText(fullText, file.name);
+      const importShift=getShiftForDayKey(meta.dayKey);
       return {
         dayKey: meta.dayKey, label: meta.label, schoolName, sourceFile: file.name,
         sourcePageImages, isSample: false,
-        shiftStart: state.settings.shiftStart, shiftEnd: state.settings.shiftEnd,
+        shiftStart: importShift.start, shiftEnd: importShift.end,
         records: allRecords,
       };
     }
@@ -5144,6 +5217,8 @@ THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
     function handlePasteAnalyze() {
       const raw = document.getElementById('pasteRawText').value.trim();
       if (!raw) { showToast('يرجى لصق مصفوفة حضوري أولاً.', 'warning'); return; }
+      const meta=extractDateMetadataFromText(raw,'مصفوفة حضوري');
+      const importShift=getShiftForDayKey(meta.dayKey);
       const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
       const records = [], seenIds = new Set(); let serial = 1;
       for (const line of lines) {
@@ -5159,7 +5234,7 @@ THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
         const checkIn = status === 'present' ? (clockTimes.find(t => timeToMins(t) <= 540) || '') : '';
         const checkOut = status === 'present' ? normalizeCheckOut24(clockTimes.find(t => timeToMins(t) > 540) || '') : '';
         const duration = durationTimes.length ? parseDurationToMinutes(durationTimes[0]) : 0;
-        const lateMins = checkIn && timeToMins(checkIn) > (timeToMins(state.settings.shiftStart) ?? 405) ? duration : 0;
+        const lateMins = checkIn && timeToMins(checkIn) > (timeToMins(importShift.start) ?? 405) ? duration : 0;
         const earlyMins = lateMins ? (durationTimes.length > 1 ? parseDurationToMinutes(durationTimes[1]) : 0) : duration;
         const pos = clean.indexOf(id), before = clean.slice(0,pos), after = clean.slice(pos+id.length);
         const cleanName = v => v.replace(/\b\d{1,2}:\d{2}\b/g,' ').replace(/غياب|غائب|اجازه(?: سنويه| مرضيه| اضطراريه)?|شخصي|طارئ|مهمه عمل|تكليف|ثانويه|متوسطه|ابتدائيه|مسارات/g,' ').replace(/\s+/g,' ').trim();
@@ -5168,8 +5243,7 @@ THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
         records.push({rowId:`matrix_${id}_${serial}`,serial:serial++,name,id,status,checkIn,checkOut,pdfLate:status==='present'?lateMins:0,pdfEarly:status==='present'?earlyMins:0,schoolIn:state.settings.defaultSchool,schoolOut:state.settings.defaultSchool,leaveLabel,hasPermission:status==='present'&&!!permissionType,permType:status==='present'?permissionType:'',permFrom:'',permTo:'',permMinsOverride:null,permIsMidday:false,notes:'مستورد من مصفوفة حضوري - مطابقة برقم الهوية'});
       }
       if (!records.length) { showToast('لم أتعرف على صفوف صالحة. تأكد أن كل صف يحتوي رقم هوية من 10 أرقام.', 'error'); return; }
-      const meta=extractDateMetadataFromText(raw,'مصفوفة حضوري');
-      pendingImports=[{dayKey:meta.dayKey,label:meta.label,schoolName:state.settings.defaultSchool,sourceFile:'مصفوفة حضوري الملصوقة',rawMatrix:raw,isSample:false,shiftStart:state.settings.shiftStart,shiftEnd:state.settings.shiftEnd,records}];
+      pendingImports=[{dayKey:meta.dayKey,label:meta.label,schoolName:state.settings.defaultSchool,sourceFile:'مصفوفة حضوري الملصوقة',rawMatrix:raw,isSample:false,shiftStart:importShift.start,shiftEnd:importShift.end,records}];
       renderParsedPreview(); showToast(`تم تحليل ${records.length} صفاً. راجع المعاينة قبل الاعتماد.`, 'success');
     }
 
