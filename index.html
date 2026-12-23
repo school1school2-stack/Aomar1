@@ -1128,8 +1128,27 @@
         }
 
         /* Custom borders for the official table */
+        /* A continuous physical outer frame, independent of cell boundaries. */
+        .official-table {
+            width: 100%;
+            box-sizing: border-box;
+            border-collapse: separate !important;
+            border-spacing: 0 !important;
+            border: 1.5px solid #374151 !important;
+        }
         .official-table th, .official-table td {
-            border: 1.5px solid #374151;
+            border: .75px solid #374151 !important;
+            box-sizing: border-box;
+        }
+        @media print {
+            .official-table {
+                border: 1.5px solid #374151 !important;
+                border-collapse: separate !important;
+                border-spacing: 0 !important;
+            }
+            .official-table th, .official-table td {
+                border: .75px solid #374151 !important;
+            }
         }
 
         .header-teal {
