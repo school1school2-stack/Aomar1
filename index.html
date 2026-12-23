@@ -19,6 +19,7 @@
   <!-- مكتبات Firebase (Cloud Firestore) للمزامنة الفورية مع مشروع aomar1 -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 
   <!-- فحص فوري قبل رسم الصفحة لتحديد وضع صفحة المعلم أو قفل لوحة المسؤول -->
   <script>
@@ -1337,6 +1338,8 @@
                 &lt;button onclick=&quot;resetForm()&quot; class=&quot;px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-xs font-bold transition cursor-pointer&quot;&gt;
                     مسح الحقول
                 &lt;/button&gt;
+                &lt;button id=&quot;eaChildSend&quot; onclick=&quot;parent.sendElectronicAccountability()&quot; class=&quot;px-3 py-1.5 rounded-lg bg-violet-700 text-white text-xs font-bold disabled:opacity-50&quot;&gt;إرسال للمعلم&lt;/button&gt;
+                &lt;button onclick=&quot;parent.openEAAdmin()&quot; class=&quot;px-3 py-1.5 rounded-lg bg-slate-700 text-white text-xs font-bold&quot;&gt;المرسلة والمكتملة&lt;/button&gt;
                 &lt;button onclick=&quot;printCurrentAccountability()&quot; class=&quot;px-4 py-1.5 bg-teal-700 hover:bg-teal-800 text-white rounded-lg text-xs font-bold shadow-sm transition flex items-center gap-1.5 cursor-pointer&quot;&gt;
                     &lt;svg class=&quot;w-4 h-4&quot; fill=&quot;none&quot; stroke=&quot;currentColor&quot; viewBox=&quot;0 0 24 24&quot;&gt;&lt;path stroke-linecap=&quot;round&quot; stroke-linejoin=&quot;round&quot; stroke-width=&quot;2&quot; d=&quot;M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z&quot;&gt;&lt;/path&gt;&lt;/svg&gt;
                     طباعة المساءلة (A4)
@@ -1353,6 +1356,7 @@
               &lt;/select&gt;
               &lt;button type=&quot;button&quot; onclick=&quot;requestAccountabilityTeachers()&quot; class=&quot;rounded-lg bg-violet-700 px-3 py-2 text-xs font-bold text-white&quot;&gt;تحديث القائمة&lt;/button&gt;
             &lt;/div&gt;
+            &lt;p id=&quot;eaOpenedBanner&quot; class=&quot;hidden text-xs font-bold text-violet-900 mt-1&quot;&gt;&lt;/p&gt;
             &lt;p id=&quot;accountabilityDataStatus&quot; class=&quot;mt-1 text-[10px] text-violet-800&quot;&gt;افتح النموذج من داخل نظام حضوري لتصل بيانات المعلمين تلقائياً.&lt;/p&gt;
         &lt;/div&gt;
     &lt;/div&gt;
@@ -1847,6 +1851,7 @@
          * Resets form inputs cleanly
          */
         function resetForm() {
+            clearElectronicOpened();
             document.querySelectorAll(&#x27;input[type=&quot;text&quot;], input[type=&quot;number&quot;], textarea&#x27;).forEach(el =&gt; {
                 if (el.value !== &#x27;ثانوية الأمير عبد المجيد بن عبد العزيز&#x27; &amp;&amp; el.value !== &#x27;معلم&#x27; &amp;&amp; el.value !== &#x27;2026 /    /    &#x27;) {
                     el.value = &#x27;&#x27;;
@@ -1958,6 +1963,7 @@
         }
 
         function loadSelectedAccountabilityTeacher() {
+            clearElectronicOpened();
             const select = document.getElementById(&#x27;accountabilityTeacherSelect&#x27;);
             const selectedValue = select.value;
             if (window.parent !== window &amp;&amp; typeof window.parent.clearAccountabilityPrint === &#x27;function&#x27;) window.parent.clearAccountabilityPrint();
@@ -2043,6 +2049,66 @@
                 if (originalHeader) repeatHeading.appendChild(originalHeader.cloneNode(true));
             }
         }
+        let electronicOpenedId = &#x27;&#x27;;
+        function setElectronicSendBusy(busy) {
+            document.getElementById(&#x27;eaChildSend&#x27;).disabled=busy||!!electronicOpenedId;
+        }
+        function clearElectronicOpened(){
+            electronicOpenedId=&#x27;&#x27;;
+            document.getElementById(&#x27;eaOpenedBanner&#x27;).classList.add(&#x27;hidden&#x27;);
+            setElectronicSendBusy(false);
+        }
+        function exportElectronicAccountability() {
+            if(electronicOpenedId)throw new Error(&#x27;هذه مساءلة مرسلة سابقاً. اختر المعلم مجدداً لإنشاء مساءلة جديدة.&#x27;);
+            const selected=document.getElementById(&#x27;accountabilityTeacherSelect&#x27;).value;
+            const t=accountabilityTeachers.find(x=&gt;teacherKey(x)===selected);
+            const teacherId=String(t?.id||&#x27;&#x27;).replace(/[٠-٩]/g,d=&gt;String(&#x27;٠١٢٣٤٥٦٧٨٩&#x27;.indexOf(d))).trim();
+            if(!t||!/^\d{10}$/.test(teacherId))throw new Error(&#x27;اختر معلماً ذا رقم هوية صحيح من القائمة.&#x27;);
+            const entered=document.getElementById(&#x27;teacherCivilId&#x27;).value.replace(/[٠-٩]/g,d=&gt;String(&#x27;٠١٢٣٤٥٦٧٨٩&#x27;.indexOf(d))).trim();
+            if(entered!==teacherId)throw new Error(&#x27;رقم الهوية في النموذج لا يطابق المعلم المختار.&#x27;);
+            const rows=[];
+            for(const row of document.querySelectorAll(&#x27;#tableBody tr&#x27;)){
+                const late=Number(row.querySelector(&#x27;.late-min&#x27;).value||0), early=Number(row.querySelector(&#x27;.early-min&#x27;).value||0);
+                if(!Number.isInteger(late)||!Number.isInteger(early)||late&lt;0||early&lt;0||late&gt;1440||early&gt;1440)throw new Error(&#x27;راجع الدقائق المدخلة في الجدول.&#x27;);
+                if(!late&amp;&amp;!early)continue;
+                const date=accountabilityDateParts(row.querySelector(&#x27;.accountability-greg&#x27;)?.value);
+                if(!date.greg)throw new Error(&#x27;أكمل التاريخ الميلادي لجميع الصفوف التي تحتوي على دقائق.&#x27;);
+                rows.push({day:date.day,greg:date.greg,hijri:date.hijri,late,early});
+            }
+            if(!rows.length||rows.length&gt;366)throw new Error(&#x27;يجب أن تحتوي المساءلة على مخالفة واحدة على الأقل وبحد أقصى 366 يوماً.&#x27;);
+            const info=Array.from(document.getElementById(&#x27;teacherName&#x27;).closest(&#x27;tr&#x27;).querySelectorAll(&#x27;input&#x27;)).slice(1).map(x=&gt;x.value.trim().slice(0,120));
+            return {teacherId,teacherName:String(t.name||&#x27;&#x27;).slice(0,160),rows,headerDate:document.getElementById(&#x27;headerDate&#x27;).value.slice(0,80),school:document.querySelector(&#x27;#document-content .official-table input&#x27;).value.slice(0,200),info,printMode:document.getElementById(&#x27;printRowMode&#x27;).value===&#x27;8&#x27;?8:6};
+        }
+        function loadElectronicAccountability(r){
+            electronicOpenedId=r.key;
+            document.getElementById(&#x27;eaOpenedBanner&#x27;).textContent=r.status===&#x27;completed&#x27;?&#x27;مساءلة مكتملة — إفادة المعلم محفوظة&#x27;:&#x27;مساءلة مرسلة — بانتظار إفادة المعلم&#x27;;
+            document.getElementById(&#x27;eaOpenedBanner&#x27;).classList.remove(&#x27;hidden&#x27;);
+            setElectronicSendBusy(false);
+            const t=accountabilityTeachers.find(x=&gt;String(x.id)===r.teacherId);
+            document.getElementById(&#x27;accountabilityTeacherSelect&#x27;).value=t?teacherKey(t):&#x27;&#x27;;
+            document.getElementById(&#x27;teacherName&#x27;).value=r.teacherName;syncTeacherName(r.teacherName);
+            document.getElementById(&#x27;teacherCivilId&#x27;).value=r.teacherId;
+            document.getElementById(&#x27;headerDate&#x27;).value=r.headerDate||&#x27;&#x27;;
+            document.querySelector(&#x27;#document-content .official-table input&#x27;).value=r.school||&#x27;&#x27;;
+            Array.from(document.getElementById(&#x27;teacherName&#x27;).closest(&#x27;tr&#x27;).querySelectorAll(&#x27;input&#x27;)).slice(1).forEach((x,i)=&gt;x.value=r.info?.[i]||&#x27;&#x27;);
+            const tbody=document.getElementById(&#x27;tableBody&#x27;),total=document.getElementById(&#x27;grandTotalCell&#x27;);
+            tbody.replaceChildren();
+            for(const [i,x] of r.rows.entries()){
+                addRow();const row=tbody.lastElementChild;
+                row.querySelector(&#x27;.accountability-day&#x27;).value=x.day;
+                row.querySelector(&#x27;.accountability-greg&#x27;).value=x.greg;
+                row.querySelector(&#x27;.accountability-hijri&#x27;).value=x.hijri;
+                row.querySelector(&#x27;.late-min&#x27;).value=x.late;
+                row.querySelector(&#x27;.early-min&#x27;).value=x.early;
+                if(i===0&amp;&amp;total)row.insertBefore(total,row.lastElementChild);
+            }
+            if(total)total.rowSpan=tbody.rows.length;
+            document.querySelector(&#x27;#document-content textarea&#x27;).value=r.response||&#x27;&#x27;;
+            document.querySelectorAll(&#x27;#document-content input[type=&quot;checkbox&quot;]&#x27;).forEach(e=&gt;e.checked=false);
+            document.getElementById(&#x27;printRowMode&#x27;).value=String(r.printMode===8?8:6);
+            calculateTotals();updateAccountabilityPrintLayout();
+        }
+
         function printCurrentAccountability() {
             calculateTotals();
             updateAccountabilityPrintLayout();
@@ -2156,6 +2222,14 @@
           if (el.checked) el.setAttribute('checked',''); else el.removeAttribute('checked');
         }
       });
+      const savedExcuse=copy.querySelector('.teacher-excuse-text');
+      if(savedExcuse && savedExcuse.value.trim()){
+        const text=document.createElement('div');text.className='teacher-excuse-text';text.textContent=savedExcuse.value;
+        text.style.cssText='height:auto!important;min-height:96px;white-space:pre-wrap;overflow-wrap:anywhere;';
+        const area=savedExcuse.closest('.teacher-excuse-writing-area');
+        if(area)area.style.cssText='height:auto;min-height:96px;';
+        savedExcuse.replaceWith(text);
+      }
       shadow.appendChild(copy);
       const style = document.createElement('style');
       style.id = 'accountabilityPrintStyles';
@@ -2666,6 +2740,7 @@
     }
 
     function logoutAdmin() {
+      if(typeof eaAdminLogout==="function")eaAdminLogout();
       sessionStorage.removeItem(ADMIN_AUTH_KEY);
       document.documentElement.classList.add('admin-locked');
       const nameEl = document.getElementById('adminNameInput');
@@ -5088,5 +5163,106 @@
 })();
 </script>
 
+<div id="eaAdminModal" class="hidden fixed inset-0 bg-slate-950/65 no-print z-[120] overflow-auto p-2 sm:p-5" style="z-index:120">
+ <section class="bg-white rounded-2xl max-w-5xl mx-auto p-4 space-y-3">
+ <header class="flex items-center justify-between"><h2 class="text-base font-extrabold text-violet-900">المساءلات الإلكترونية</h2><button onclick="closeEAAdmin()" class="border rounded-lg px-3 py-2 text-xs font-bold">العودة للنموذج ✕</button></header>
+ <p id="eaAdminHint" class="text-xs text-violet-800"></p><p id="eaAdminStatus" role="status" class="rounded-lg bg-slate-100 p-3 text-xs font-bold"></p>
+ <form id="eaAdminLogin" onsubmit="eaAdminLogin(event)" class="hidden space-y-2"><label class="block text-xs font-bold">بريد حساب المسؤول<input id="eaAdminEmail" type="email" autocomplete="username" required class="block w-full border rounded-lg p-2" dir="ltr"></label><label class="block text-xs font-bold">كلمة المرور<input id="eaAdminPass" type="password" autocomplete="current-password" required class="block w-full border rounded-lg p-2" dir="ltr"></label><button id="eaAdminLoginBtn" class="bg-violet-700 text-white rounded-lg px-4 py-2 font-bold text-xs">دخول حساب المساءلات</button></form>
+ <div id="eaAdminControls" class="hidden space-y-3"><div class="flex flex-wrap gap-2"><button onclick="setEAAdminFilter('sent')" class="bg-amber-100 text-amber-900 rounded-lg px-3 py-2 text-xs font-bold">المرسلة</button><button onclick="setEAAdminFilter('completed')" class="bg-emerald-100 text-emerald-900 rounded-lg px-3 py-2 text-xs font-bold">المكتملة</button><button onclick="eaAdminLogout()" class="border rounded-lg px-3 py-2 text-xs">خروج من الحساب</button></div><div id="eaAdminCounts" class="text-sm font-bold"></div><div id="eaAdminList" class="space-y-3"></div></div>
+ </section></div><style>#eaAdminList td,#eaAdminList th{border:1px solid #cbd5e1;padding:5px;text-align:center}</style>
+<script>
+// Electronic accountability: access is enforced by Firestore security rules.
+const EA = (() => {
+  const COL='huduri_accountability_v1', ACCESS='huduri_accountability_access_v1', CONFIG='huduri_accountability_config_v1';
+  const db=()=>firebase.firestore(), auth=()=>firebase.auth();
+  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const ts=v=>v?.toDate ? v.toDate().toLocaleString('ar-SA-u-ca-gregory-nu-latn',{timeZone:'Asia/Riyadh'}) : '—';
+  const err=e=>e?.code==='permission-denied'?'لا توجد صلاحية أو لم تُفعّل قواعد حماية المساءلة.':e?.code?.startsWith('auth/')?'تعذر تسجيل الدخول؛ تحقق من حساب المساءلات وكلمة المرور.':String(e?.message||'تعذر الاتصال بالخادم. أعد المحاولة.');
+  async function role(kind,teacherId='') {
+    const user=auth().currentUser;
+    if(!user) throw new Error('سجّل الدخول بحساب المساءلات أولاً.');
+    const ready=await db().collection(CONFIG).doc('v1').get({source:'server'});
+    if(!ready.exists||ready.data().enabled!==true) throw new Error('خدمة المساءلات الإلكترونية غير مفعّلة بعد. راجع مسؤول النظام.');
+    const access=await db().collection(ACCESS).doc(user.uid).get({source:'server'});
+    const a=access.data();
+    if(!access.exists||a.role!==kind||(kind==='teacher'&&String(a.teacherId)!==String(teacherId))) throw new Error('الحساب غير مخوّل لهذه الصفحة أو لهذا المعلم.');
+    return {user,a};
+  }
+  async function login(email,password) {
+    await auth().setPersistence(firebase.auth.Auth.Persistence.SESSION);
+    return auth().signInWithEmailAndPassword(email,password);
+  }
+  function table(r) {
+    const rows=Array.isArray(r.rows)?r.rows:[];
+    return '<div class="overflow-x-auto"><table style="border-collapse:collapse;width:100%;font-size:12px;min-width:340px"><thead><tr style="background:#e6f5f0"><th>اليوم</th><th>التاريخ</th><th>تأخر</th><th>انصراف</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+esc(x.day)+'</td><td><span dir="ltr">'+esc(x.greg)+' &nbsp; '+esc(x.hijri)+'</span></td><td>'+esc(x.late)+'</td><td>'+esc(x.early)+'</td></tr>').join('')+'</tbody></table></div><p class="mt-2 text-xs font-bold">مجموع الدقائق: '+rows.reduce((n,x)=>n+Number(x.late||0)+Number(x.early||0),0)+'</p>';
+  }
+  return {COL,ACCESS,CONFIG,db,auth,esc,ts,err,role,login,table};
+})();
+
+let eaAdminUnsub=null, eaAdminRecords=[], eaAdminFilter='sent', eaAdminGeneration=0, eaSendBusy=false;
+const eaAdminEl=id=>document.getElementById(id);
+function eaAdminStatus(msg){eaAdminEl('eaAdminStatus').textContent=msg;}
+function eaAdminAllowed(){return sessionStorage.getItem('huduri_admin_auth')==='1'&&!document.documentElement.classList.contains('teacher-public-mode');}
+function eaAdminStop(){++eaAdminGeneration; if(eaAdminUnsub){eaAdminUnsub();eaAdminUnsub=null;}eaAdminRecords=[];const list=eaAdminEl('eaAdminList');if(list)list.replaceChildren();const stats=eaAdminEl('eaAdminCounts');if(stats)stats.textContent='';}
+function closeEAAdmin(){eaAdminStop();eaAdminEl('eaAdminModal').classList.add('hidden');}
+function eaAdminLogout(){closeEAAdmin();try{EA.auth().signOut().catch(()=>{});}catch(_){}}
+async function openEAAdmin(message=''){
+ if(!eaAdminAllowed())return;
+ eaAdminEl('eaAdminModal').classList.remove('hidden'); eaAdminStatus(message||'جارٍ التحقق من صلاحية الحساب…');
+ if(message) eaAdminEl('eaAdminHint').textContent=message; else eaAdminEl('eaAdminHint').textContent='';
+ await eaAdminConnect();
+}
+async function eaAdminConnect(){
+ eaAdminStop(); const generation=eaAdminGeneration;
+ eaAdminEl('eaAdminControls').classList.add('hidden');
+ eaAdminEl('eaAdminLogin').classList.add('hidden');
+ try{
+  await EA.role('admin'); if(generation!==eaAdminGeneration)return;
+  eaAdminEl('eaAdminControls').classList.remove('hidden'); eaAdminStatus('متصل — المساءلات تتحدث تلقائياً.');
+  eaAdminUnsub=EA.db().collection(EA.COL).onSnapshot({includeMetadataChanges:true},snap=>{
+   if(generation!==eaAdminGeneration)return;
+   if(snap.metadata.fromCache){eaAdminStatus('بانتظار اتصال الخادم…');return;}
+   eaAdminRecords=snap.docs.map(d=>({key:d.id,...d.data()})).sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));
+   renderEAAdmin();
+  },err=>{if(generation===eaAdminGeneration){eaAdminStop();eaAdminStatus(EA.err(err));}});
+ }catch(e){if(generation===eaAdminGeneration){eaAdminEl('eaAdminLogin').classList.remove('hidden');eaAdminStatus(EA.err(e));}}
+}
+async function eaAdminLogin(e){
+ e.preventDefault(); const b=eaAdminEl('eaAdminLoginBtn');b.disabled=true;
+ try{await EA.login(eaAdminEl('eaAdminEmail').value.trim(),eaAdminEl('eaAdminPass').value);eaAdminEl('eaAdminPass').value='';await eaAdminConnect();}
+ catch(err){eaAdminStatus(EA.err(err));}
+ finally{b.disabled=false;}
+}
+function setEAAdminFilter(f){eaAdminFilter=f;renderEAAdmin();}
+function renderEAAdmin(){
+ const s=eaAdminRecords.filter(r=>r.status==='sent').length,c=eaAdminRecords.filter(r=>r.status==='completed').length;
+ eaAdminEl('eaAdminCounts').textContent='المرسلة: '+s+' | المكتملة: '+c;
+ eaAdminEl('eaAdminList').innerHTML='';
+ const shown=eaAdminRecords.filter(r=>r.status===eaAdminFilter);
+ if(!shown.length){eaAdminEl('eaAdminList').textContent='لا توجد مساءلات في هذا القسم.';return;}
+ for(const r of shown){
+  const card=document.createElement('article');card.className='rounded-xl border border-slate-200 bg-white p-3 space-y-2';
+  card.innerHTML='<div class="flex justify-between gap-2"><strong>'+EA.esc(r.teacherName)+'</strong><span class="text-xs font-bold text-violet-800">'+(r.status==='completed'?'مكتملة':'بانتظار الإفادة')+'</span></div><p class="text-xs text-slate-600">أُرسلت: '+EA.esc(EA.ts(r.createdAt))+'</p>'+EA.table(r)+(r.status==='completed'?'<div class="rounded-lg bg-emerald-50 p-3 text-sm"><strong>إفادة المعلم:</strong><p style="white-space:pre-wrap;overflow-wrap:anywhere">'+EA.esc(r.response)+'</p><small>وقت الحفظ: '+EA.esc(EA.ts(r.respondedAt))+'</small></div>':'');
+  const b=document.createElement('button');b.type='button';b.className='rounded-lg bg-violet-700 px-3 py-2 text-xs text-white font-bold';b.textContent='فتح المساءلة ومعاينتها';b.onclick=()=>{const f=eaAdminEl('accountabilityFormFrame');if(typeof f?.contentWindow?.loadElectronicAccountability==='function'){f.contentWindow.loadElectronicAccountability(r);closeEAAdmin();}else eaAdminStatus('انتظر تحميل النموذج ثم أعد المحاولة.');};card.append(b);eaAdminEl('eaAdminList').append(card);
+ }
+}
+async function sendElectronicAccountability(){
+ if(!eaAdminAllowed()||eaSendBusy)return;
+ const frame=eaAdminEl('accountabilityFormFrame'); let draft;
+ try{draft=frame.contentWindow.exportElectronicAccountability();}catch(e){frame.contentWindow.showToast(e.message);return;}
+ eaSendBusy=true;frame.contentWindow.setElectronicSendBusy(true);
+ try{
+  let session;
+  try{session=await EA.role('admin');}catch(e){await openEAAdmin('سجّل الدخول بحساب المسؤول، ثم ارجع إلى النموذج واضغط إرسال المساءلة.');return;}
+  if(!confirm('إرسال المساءلة إلى '+draft.teacherName+'؟ ستظهر في حساب المعلم المخصص للمساءلات.'))return;
+  const ref=await EA.db().collection(EA.COL).add({...draft,status:'sent',response:'',createdBy:session.user.uid,createdAt:firebase.firestore.FieldValue.serverTimestamp(),respondedAt:null,respondedBy:null});
+  frame.contentWindow.loadElectronicAccountability({...draft,key:ref.id,status:'sent',response:''});
+  frame.contentWindow.showToast('تم إرسال المساءلة بنجاح');
+  await openEAAdmin();setEAAdminFilter('sent');
+ }catch(e){frame.contentWindow.showToast(EA.err(e));}
+ finally{eaSendBusy=false;frame.contentWindow.setElectronicSendBusy(false);}
+}
+
+</script>
 </body>
 </html>
