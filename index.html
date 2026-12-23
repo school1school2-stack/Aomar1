@@ -5233,7 +5233,7 @@ const EA = (() => {
   }
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const ts=v=>v?.toDate ? v.toDate().toLocaleString('ar-SA-u-ca-gregory-nu-latn',{timeZone:'Asia/Riyadh'}) : '—';
-  const err=e=>e?.code==='permission-denied'?'لا توجد صلاحية أو لم تُفعّل قواعد حماية المساءلة.':e?.code==='auth/operation-not-allowed'?'فعّل خيار Anonymous في Firebase مرة واحدة.':e?.code?.startsWith('auth/')?'تعذر تفعيل اتصال الجهاز بالسحابة. أعد المحاولة.':String(e?.message||'تعذر الاتصال بالخادم. أعد المحاولة.');
+  const err=e=>e?.code==='invalid-argument'?'تعذّر حفظ بيانات المساءلة. راجع الجدول وأعد المحاولة.':e?.code==='permission-denied'?'لا توجد صلاحية أو لم تُفعّل قواعد حماية المساءلة.':e?.code==='auth/operation-not-allowed'?'فعّل خيار Anonymous في Firebase مرة واحدة.':e?.code?.startsWith('auth/')?'تعذر تفعيل اتصال الجهاز بالسحابة. أعد المحاولة.':String(e?.message||'تعذر الاتصال بالخادم. أعد المحاولة.');
   async function role(kind,teacherId='') {
     const user=await device();
     const ready=await db().collection(CONFIG).doc('v1').get({source:'server'});
@@ -5342,7 +5342,8 @@ async function sendElectronicAccountability(){
  if(!eaAdminAllowed()||eaSendBusy)return;
  const frame=eaAdminEl('accountabilityFormFrame'), form=frame?.contentWindow;
  let draft;
- try{draft=form.exportElectronicAccountability();}catch(e){form?.setElectronicSendStatus(e.message);return;}
+ // Copy plain form data into the parent window before Firestore serializes it.
+ try{draft=JSON.parse(JSON.stringify(form.exportElectronicAccountability()));}catch(e){form?.setElectronicSendStatus(e.message);return;}
  eaSendBusy=true;form.setElectronicSendBusy(true);form.setElectronicSendStatus('جارٍ حفظ المساءلة وإرسالها…');
  try{
   const session=await EA.role('admin');
